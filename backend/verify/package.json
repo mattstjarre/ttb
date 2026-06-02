@@ -1,0 +1,7 @@
+{
+  "name": "ttb-verify",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TTB label verification Lambda — sync API + batch worker",
+  "main": "index.js"
+}

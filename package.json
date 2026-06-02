@@ -9,10 +9,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "build:infra": "cd infra && tsc",
-    "synth": "cd infra && cdk synth",
-    "diff": "cd infra && cdk diff",
-    "deploy:infra": "cd infra && cdk deploy --require-approval never",
+    "build:infra": "cd infra && npx tsc --noEmit",
+    "synth": "cd infra && npx cdk synth",
+    "diff": "cd infra && npx cdk diff",
+    "deploy:infra": "cd infra && npx cdk deploy --require-approval never",
     "build:frontend": "cd frontend && npm run build",
     "deploy": "npm run deploy:infra && npm run build:frontend",
     "dev": "cd frontend && npm run dev",
