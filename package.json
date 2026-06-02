@@ -1,0 +1,23 @@
+{
+  "name": "ttb-label-verification",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI-powered alcohol beverage label verification — TTB take-home prototype",
+  "license": "MIT",
+  "author": "Matt Stjarre <mattstjarre@gmail.com>",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build:infra": "cd infra && tsc",
+    "synth": "cd infra && cdk synth",
+    "diff": "cd infra && cdk diff",
+    "deploy:infra": "cd infra && cdk deploy --require-approval never",
+    "build:frontend": "cd frontend && npm run build",
+    "deploy": "npm run deploy:infra && npm run build:frontend",
+    "dev": "cd frontend && npm run dev",
+    "eval": "node eval/run.js",
+    "eval:fetch-cola": "node eval/fetch-cola-samples.js",
+    "test": "echo \"(no tests yet)\" && exit 0"
+  }
+}

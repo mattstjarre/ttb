@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+out/
+.next/
+cdk.out/
+*.tsbuildinfo
+*.js.map
+
+# Compiled CDK/TS (source of truth is .ts)
+infra/**/*.js
+infra/**/*.d.ts
+
+# Env & secrets
+.env
+.env.*
+*.local
+.aws/
+aws-exports.js
+
+# Eval run artifacts (ground-truth inputs are committed; outputs are not)
+eval/output/
+eval/samples/cola/
+
+# Assignment brief — contains internal interview notes; do not publish
+*.docx
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+
+# Test artifacts
+coverage/
+test-results/
+playwright-report/
