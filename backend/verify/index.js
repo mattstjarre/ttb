@@ -1,13 +1,22 @@
 "use strict";
 
 // TTB Label Verification — synchronous API handler (API Gateway proxy).
-//
-// STUB: routing + CORS skeleton only. The extract -> compare -> escalate
-// pipeline lands in step 3. Returns 501 for not-yet-implemented routes so the
-// deployed shell is reachable and CORS works end-to-end.
+// Routes:
+//   GET  /config              -> client bootstrap
+//   POST /verify              -> verify a single label (sync, ~5s)
+//   POST /batch               -> create a batch, return presigned upload URLs
+//   POST /batch/{id}/enqueue  -> fan uploaded images out to the worker queue
+//   GET  /batch/{id}          -> poll batch progress + results
+
+const crypto = require("crypto");
+const { verify } = require("./lib/verify");
+const { getAuthContext, loadGuestCode, capExhausted, recordGuestUsage } = require("./shared/auth");
+const { createBatch, getBatch } = require("./lib/store");
 
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "").split(",").filter(Boolean);
 const AUTH_MODE = process.env.AUTH_MODE || "open";
+const UPLOADS_BUCKET = process.env.UPLOADS_BUCKET;
+const BATCH_QUEUE_URL = process.env.BATCH_QUEUE_URL;
 
 function corsHeaders(origin) {
   const allow = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
@@ -18,7 +27,6 @@ function corsHeaders(origin) {
     "Content-Type": "application/json",
   };
 }
-
 function respond(statusCode, body, origin) {
   return { statusCode, headers: corsHeaders(origin), body: JSON.stringify(body) };
 }
@@ -30,10 +38,108 @@ exports.handler = async (event) => {
 
   if (method === "OPTIONS") return respond(204, {}, origin);
 
-  // Client bootstrap — safe to expose, tells the SPA how the backend is configured.
-  if (resource === "/config" && method === "GET") {
-    return respond(200, { service: "ttb-label-verification", authMode: AUTH_MODE, status: "ok" }, origin);
+  try {
+    if (resource === "/config" && method === "GET") {
+      return respond(200, { service: "ttb-label-verification", authMode: AUTH_MODE, status: "ok" }, origin);
+    }
+
+    const auth = await getAuthContext(event);
+    if (!auth.authorized) return respond(auth.status || 401, { error: "Unauthorized" }, origin);
+
+    if (resource === "/verify" && method === "POST") return handleVerify(event, origin, auth);
+    if (resource === "/batch" && method === "POST") return handleCreateBatch(event, origin, auth);
+    if (resource === "/batch/{id}/enqueue" && method === "POST") return handleEnqueue(event, origin);
+    if (resource === "/batch/{id}" && method === "GET") return handleGetBatch(event, origin);
+
+    return respond(404, { error: "Not found", resource, method }, origin);
+  } catch (err) {
+    console.error("handler error:", err);
+    return respond(500, { error: "Internal error", detail: err.message }, origin);
+  }
+};
+
+async function handleVerify(event, origin, auth) {
+  const body = JSON.parse(event.body || "{}");
+  const { imageBase64, mimeType = "image/png", application = null, escalate = true } = body;
+  if (!imageBase64) return respond(400, { error: "imageBase64 is required" }, origin);
+
+  // Guest token-cap pre-check.
+  let guestCode = auth.guestCode || null;
+  if (guestCode) {
+    const codeRow = await loadGuestCode(guestCode);
+    if (!codeRow) return respond(403, { error: "Invalid guest code" }, origin);
+    if (capExhausted(codeRow)) return respond(403, { error: "Guest token cap reached" }, origin);
   }
 
-  return respond(501, { error: "Not implemented yet", resource, method }, origin);
-};
+  const imageBytes = Buffer.from(imageBase64, "base64");
+  const result = await verify(imageBytes, mimeType, application, { escalate });
+
+  // Bill the guest cap after a successful run.
+  if (guestCode) {
+    const t = totalTokens(result);
+    await recordGuestUsage(guestCode, t.inputTokens, t.outputTokens);
+  }
+  return respond(200, result, origin);
+}
+
+function totalTokens(result) {
+  const e = result.usage?.extract || {};
+  const esc = result.usage?.escalation?.tokens || {};
+  return {
+    inputTokens: (e.inputTokens || 0) + (esc.inputTokens || 0),
+    outputTokens: (e.outputTokens || 0) + (esc.outputTokens || 0),
+  };
+}
+
+// Create a batch and hand back presigned PUT URLs for each label image.
+async function handleCreateBatch(event, origin, auth) {
+  const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
+  const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
+  const s3 = new S3Client({ region: process.env.AWS_REGION || "us-east-1" });
+
+  const body = JSON.parse(event.body || "{}");
+  const count = Math.min(Math.max(parseInt(body.count, 10) || 0, 1), 500);
+  const batchId = crypto.randomUUID();
+  const items = Array.from({ length: count }, (_, i) => ({ key: `${batchId}/${i}` }));
+
+  const uploads = await Promise.all(
+    items.map(async (it) => ({
+      key: it.key,
+      url: await getSignedUrl(s3, new PutObjectCommand({ Bucket: UPLOADS_BUCKET, Key: it.key }), { expiresIn: 900 }),
+    }))
+  );
+
+  await createBatch(batchId, items, auth.user?.email || null);
+  return respond(200, { batchId, uploads }, origin);
+}
+
+// Fan uploaded images out to the worker queue (one SQS message per label).
+async function handleEnqueue(event, origin) {
+  const { SQSClient, SendMessageBatchCommand } = require("@aws-sdk/client-sqs");
+  const sqs = new SQSClient({ region: process.env.AWS_REGION || "us-east-1" });
+
+  const batchId = event.pathParameters?.id;
+  const body = JSON.parse(event.body || "{}");
+  const items = Array.isArray(body.items) ? body.items : [];
+  if (!batchId || !items.length) return respond(400, { error: "batchId and items[] required" }, origin);
+
+  // SQS SendMessageBatch caps at 10 per call.
+  for (let i = 0; i < items.length; i += 10) {
+    const chunk = items.slice(i, i + 10);
+    await sqs.send(new SendMessageBatchCommand({
+      QueueUrl: BATCH_QUEUE_URL,
+      Entries: chunk.map((it, j) => ({
+        Id: String(i + j),
+        MessageBody: JSON.stringify({ batchId, key: it.key, mimeType: it.mimeType || "image/png", application: it.application || null }),
+      })),
+    }));
+  }
+  return respond(202, { batchId, enqueued: items.length }, origin);
+}
+
+async function handleGetBatch(event, origin) {
+  const batchId = event.pathParameters?.id;
+  const batch = await getBatch(batchId);
+  if (!batch) return respond(404, { error: "Batch not found" }, origin);
+  return respond(200, batch, origin);
+}

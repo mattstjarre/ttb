@@ -1,0 +1,73 @@
+"use strict";
+
+// Extraction step — the only part of the pipeline that calls a vision model.
+// Amazon Nova Lite reads the label image and returns structured fields plus a
+// formatting assessment of the Government Warning. Comparison and judgment are
+// done downstream in code (compare.js / escalate.js).
+
+const { converse, parseJsonObject, imageFormatFor } = require("./bedrock");
+
+const EXTRACT_MODEL = process.env.EXTRACT_MODEL || "us.amazon.nova-lite-v1:0";
+
+const SYSTEM = `You are a TTB (Alcohol and Tobacco Tax and Trade Bureau) label-reading assistant.
+You read an alcohol beverage label image and transcribe exactly what is printed — you do not
+correct, infer, or "clean up" values. Report only what is visually present.`;
+
+const INSTRUCTIONS = `Extract the following from the label image and respond with ONLY a JSON object
+(no prose, no markdown fence) matching this schema:
+
+{
+  "brandName":        { "value": string|null, "confidence": 0.0-1.0 },
+  "classType":        { "value": string|null, "confidence": 0.0-1.0 },
+  "alcoholContent":   { "value": string|null, "abv": number|null, "proof": number|null, "confidence": 0.0-1.0 },
+  "netContents":      { "value": string|null, "confidence": 0.0-1.0 },
+  "producerName":     { "value": string|null, "confidence": 0.0-1.0 },
+  "producerAddress":  { "value": string|null, "confidence": 0.0-1.0 },
+  "countryOfOrigin":  { "value": string|null, "confidence": 0.0-1.0 },
+  "beverageTypeGuess": "distilled_spirits"|"wine"|"beer"|"unknown",
+  "governmentWarning": {
+    "present": boolean,
+    "text": string|null,            // transcribe the FULL warning VERBATIM, including "GOVERNMENT WARNING:"
+    "headingAllCaps": boolean,       // is the literal text "GOVERNMENT WARNING:" printed in ALL CAPITALS?
+    "appearsBold": boolean,          // does the warning appear bold / heavier weight than surrounding text?
+    "confidence": 0.0-1.0
+  },
+  "imageQuality": { "legible": boolean, "issues": string[] }  // e.g. ["glare","angle","blur","low_resolution"]
+}
+
+Rules:
+- "value" is the literal printed text. Use null (not "") when a field is absent.
+- For alcoholContent, also parse numeric "abv" (percent) and "proof" when shown.
+- Transcribe governmentWarning.text exactly as printed, preserving wording. Set headingAllCaps
+  to false if the heading is title-case or lowercase (e.g. "Government Warning:").
+- confidence reflects how clearly you could read that field.`;
+
+async function extract(imageBytes, mimeType) {
+  const format = imageFormatFor(mimeType);
+  const { text, usage, costUsd, latencyMs } = await converse({
+    modelId: EXTRACT_MODEL,
+    system: SYSTEM,
+    content: [
+      { text: INSTRUCTIONS },
+      { image: { format, source: { bytes: imageBytes } } },
+    ],
+    maxTokens: 1200,
+    temperature: 0,
+  });
+
+  const parsed = parseJsonObject(text);
+  if (!parsed) {
+    const err = new Error("Extraction did not return parseable JSON");
+    err.raw = text;
+    throw err;
+  }
+  return {
+    fields: parsed,
+    model: EXTRACT_MODEL,
+    usage,
+    costUsd,
+    latencyMs,
+  };
+}
+
+module.exports = { extract, EXTRACT_MODEL };

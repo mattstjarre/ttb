@@ -19,5 +19,8 @@
     "eval": "node eval/run.js",
     "eval:fetch-cola": "node eval/fetch-cola-samples.js",
     "test": "echo \"(no tests yet)\" && exit 0"
+  },
+  "devDependencies": {
+    "sharp": "^0.34.5"
   }
 }
