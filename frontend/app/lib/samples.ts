@@ -119,5 +119,84 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     ],
     "note": "Government warning is title case, not all caps — non-compliant.",
     "real": false
+  },
+  {
+    "id": "aviana",
+    "name": "Aviana — Cabernet (real photo)",
+    "beverageType": "wine",
+    "application": {
+      "beverageType": "wine",
+      "brandName": "Aviana",
+      "alcoholContent": "13.5% Alc./Vol.",
+      "netContents": "750 mL"
+    },
+    "images": [
+      "/samples/real/aviana.jpg"
+    ],
+    "note": "Real photo (rotated) — imported French wine back label.",
+    "real": true
+  },
+  {
+    "id": "kaiyo",
+    "name": "Kaiyō — Japanese Whisky (real photo)",
+    "beverageType": "distilled_spirits",
+    "application": {
+      "beverageType": "distilled_spirits",
+      "brandName": "Kaiyō",
+      "alcoholContent": "48% Alc./Vol.",
+      "netContents": "750 mL"
+    },
+    "images": [
+      "/samples/real/kaiyo.jpg"
+    ],
+    "note": "Real photo — boxed warning on curved glass with glare.",
+    "real": true
+  },
+  {
+    "id": "diamore",
+    "name": "di Amore — Amaretto (real photo)",
+    "beverageType": "distilled_spirits",
+    "application": {
+      "beverageType": "distilled_spirits",
+      "brandName": "di Amore",
+      "netContents": "750 mL"
+    },
+    "images": [
+      "/samples/real/diamore.jpg"
+    ],
+    "note": "Real photo — back label only; the ABV is on the front (expect an ABV flag).",
+    "real": true
+  },
+  {
+    "id": "talma",
+    "name": "Talma — Garnacha (real photo)",
+    "beverageType": "wine",
+    "application": {
+      "beverageType": "wine",
+      "brandName": "Talma",
+      "alcoholContent": "13% Alc./Vol.",
+      "netContents": "750 mL"
+    },
+    "images": [
+      "/samples/real/talma.jpg"
+    ],
+    "note": "Real photo — low-contrast Spanish wine label at an angle.",
+    "real": true
+  },
+  {
+    "id": "espolon",
+    "name": "Espolòn — Tequila Blanco (real photo)",
+    "beverageType": "distilled_spirits",
+    "application": {
+      "beverageType": "distilled_spirits",
+      "brandName": "Espolòn",
+      "alcoholContent": "40% Alc./Vol. (80 Proof)",
+      "netContents": "750 mL"
+    },
+    "images": [
+      "/samples/real/espolon.jpg"
+    ],
+    "note": "Real photo — decorative artwork; the brand is on the front (expect a brand flag).",
+    "real": true
   }
 ];

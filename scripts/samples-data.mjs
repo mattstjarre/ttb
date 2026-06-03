@@ -173,12 +173,10 @@ export const REAL = [
     application: {
       beverageType: "wine",
       brandName: "Aviana",
-      classType: "Cabernet Sauvignon",
       alcoholContent: "13.5% Alc./Vol.",
       netContents: "750 mL",
-      producerName: "C. Mondavi & Family",
     },
-    note: "Real photo — imported French wine back label.",
+    note: "Real photo (rotated) — imported French wine back label.",
   },
   {
     id: "kaiyo",
@@ -188,10 +186,8 @@ export const REAL = [
     application: {
       beverageType: "distilled_spirits",
       brandName: "Kaiyō",
-      classType: "Whisky",
       alcoholContent: "48% Alc./Vol.",
       netContents: "750 mL",
-      producerName: "Park Street Imports",
     },
     note: "Real photo — boxed warning on curved glass with glare.",
   },
@@ -203,9 +199,7 @@ export const REAL = [
     application: {
       beverageType: "distilled_spirits",
       brandName: "di Amore",
-      classType: "Amaretto",
       netContents: "750 mL",
-      producerName: "Barton Distilling Company",
     },
     note: "Real photo — back label only; the ABV is on the front (expect an ABV flag).",
   },
@@ -217,12 +211,10 @@ export const REAL = [
     application: {
       beverageType: "wine",
       brandName: "Talma",
-      classType: "Garnacha",
       alcoholContent: "13% Alc./Vol.",
       netContents: "750 mL",
-      producerName: "Bodegas Bastida",
     },
-    note: "Real photo — low-contrast label photographed at an angle.",
+    note: "Real photo — low-contrast Spanish wine label at an angle.",
   },
   {
     id: "espolon",
@@ -232,12 +224,10 @@ export const REAL = [
     application: {
       beverageType: "distilled_spirits",
       brandName: "Espolòn",
-      classType: "Tequila Blanco",
       alcoholContent: "40% Alc./Vol. (80 Proof)",
       netContents: "750 mL",
-      producerName: "Destiladora San Nicolas",
     },
-    note: "Real photo — decorative artwork; warning split across the layout.",
+    note: "Real photo — decorative artwork; the brand is on the front (expect a brand flag).",
   },
 ];
 
