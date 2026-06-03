@@ -17,6 +17,7 @@
     "deploy:frontend": "node scripts/deploy-frontend.mjs",
     "deploy": "npm run deploy:infra && npm run deploy:frontend",
     "dev": "cd frontend && npm run dev",
+    "shots": "node scripts/shots.mjs",
     "seed:tool": "node scripts/seed-tool.cjs",
     "smoke": "node eval/smoke.js",
     "eval": "node eval/run.js",
@@ -24,6 +25,7 @@
     "test": "echo \"(no tests yet)\" && exit 0"
   },
   "devDependencies": {
+    "playwright": "^1.60.0",
     "sharp": "^0.34.5"
   }
 }

@@ -21,7 +21,7 @@ export default function ApplicationForm({
   const set = (key: keyof Application, v: string) => onChange({ ...value, [key]: v });
 
   return (
-    <details className="optional" open>
+    <details className="optional">
       <summary>Application details to match against (optional)</summary>
       <p className="hint">
         Enter the values claimed on the application to check the label against them. Leave blank to
