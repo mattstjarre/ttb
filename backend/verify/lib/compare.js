@@ -30,6 +30,26 @@ function extractedValue(fields, key) {
   return { value: f.value ?? null, confidence: typeof f.confidence === "number" ? f.confidence : 0.5 };
 }
 
+// Descriptive fields where a more- or less-specific phrasing is still the same
+// thing (e.g. label "Kentucky Straight Bourbon Whiskey" vs application
+// "Straight Bourbon Whiskey"). Brand name is intentionally excluded — it should
+// match closely.
+const CONTAINMENT_FIELDS = new Set(["classType", "producerName", "producerAddress"]);
+
+// Parse an ABV percentage from a free-form alcohol-content string.
+// "45% Alc./Vol. (90 Proof)" -> 45, "90 proof" -> 45, "45" -> 45.
+function parseAbv(str) {
+  if (str == null) return null;
+  const s = String(str);
+  const pct = s.match(/(\d+(?:\.\d+)?)\s*%/);
+  if (pct) return parseFloat(pct[1]);
+  const proof = s.match(/(\d+(?:\.\d+)?)\s*proof/i);
+  if (proof) return parseFloat(proof[1]) / 2;
+  const bare = s.match(/^\s*(\d+(?:\.\d+)?)\s*$/);
+  if (bare) return parseFloat(bare[1]);
+  return null;
+}
+
 // --- Match dimension: label vs application ---------------------------------
 function compareMatch(fields, application) {
   if (!application) return [];
@@ -38,9 +58,32 @@ function compareMatch(fields, application) {
     if (application[key] == null || application[key] === "") continue; // not claimed -> not checked
     const expected = String(application[key]);
     const { value: extracted, confidence } = extractedValue(fields, key);
-    results.push(judgeField(key, extracted, expected, confidence));
+    if (key === "alcoholContent") {
+      results.push(judgeAlcohol(extracted, expected, confidence, fields?.alcoholContent?.abv));
+    } else {
+      results.push(judgeField(key, extracted, expected, confidence));
+    }
   }
   return results;
+}
+
+// Alcohol content compared NUMERICALLY (not as a string), so a label printed as
+// "45% Alc./Vol. (90 Proof)" matches an application that just says "45%".
+function judgeAlcohol(extracted, expected, confidence, abvField) {
+  const base = { field: "alcoholContent", label: FIELD_LABELS.alcoholContent, dimension: "match", extracted, expected, confidence };
+  if (extracted == null) {
+    return { ...base, status: "fail", reason: `Alcohol content expected "${expected}" but not found on label` };
+  }
+  const got = typeof abvField === "number" ? abvField : parseAbv(extracted);
+  const want = parseAbv(expected);
+  if (got != null && want != null) {
+    if (Math.abs(got - want) < 0.05) {
+      return { ...base, status: "pass", reason: `Alcohol content matches (${got}% ABV)` };
+    }
+    return { ...base, status: "fail", reason: `ABV ${got}% does not match application ${want}%` };
+  }
+  // Couldn't parse a number from both — fall back to text comparison.
+  return judgeField("alcoholContent", extracted, expected, confidence);
 }
 
 function judgeField(key, extracted, expected, confidence) {
@@ -56,16 +99,23 @@ function judgeField(key, extracted, expected, confidence) {
   if (extracted == null) {
     return { ...base, status: "fail", reason: `${base.label} expected "${expected}" but not found on label` };
   }
-  if (normalizeText(extracted) === normalizeText(expected) && extracted === expected) {
+  const ne = normalizeText(extracted);
+  const nx = normalizeText(expected);
+  if (extracted === expected) {
     return { ...base, status: "pass", reason: "Exact match" };
   }
-  if (normalizedEqual(extracted, expected)) {
+  if (ne === nx) {
     // Same once case/punctuation/whitespace are normalized — obviously the same.
     return { ...base, status: "pass", reason: "Matches (differs only in case/punctuation)" };
   }
+  // Descriptive fields: one phrasing contained in the other is the same product.
+  if (CONTAINMENT_FIELDS.has(key) && ne.length > 3 && nx.length > 3 && (ne.includes(nx) || nx.includes(ne))) {
+    return { ...base, status: "pass", reason: `Matches (one is a more specific ${base.label.toLowerCase()})` };
+  }
   const sim = similarity(extracted, expected);
-  if (sim >= ESCALATE_FLOOR) {
-    // Plausibly equivalent (abbreviation, word order, typo). Let a model decide.
+  // Class/type wording varies a lot legitimately — always let a model judge a
+  // mismatch rather than failing outright.
+  if (sim >= ESCALATE_FLOOR || key === "classType") {
     return { ...base, status: "fail", reason: `Differs from "${expected}"`, needsJudgment: true, similarity: sim };
   }
   return { ...base, status: "fail", reason: `Does not match application value "${expected}"`, similarity: sim };
@@ -121,4 +171,4 @@ function reg(field, status, reason, extracted) {
   return { field, label: FIELD_LABELS[field] || field, dimension: "regulatory", status, reason, extracted };
 }
 
-module.exports = { compareMatch, compareRegulatory, applyConfidence, ESCALATE_FLOOR, LOW_CONFIDENCE };
+module.exports = { compareMatch, compareRegulatory, applyConfidence, judgeField, parseAbv, ESCALATE_FLOOR, LOW_CONFIDENCE };

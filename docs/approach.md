@@ -117,6 +117,11 @@ enabled).
   photography (glare, angle, stylized fonts) they would likely separate — which is exactly what the
   escalation path and the optional high-accuracy toggle are for. A real-image spot-check
   (`fetch-cola-samples.js` + `--dir`) is included; it has no ground truth, so it is qualitative.
+- **Hardened against issues found in hands-on testing.** Two real failure modes were fixed and
+  regression-tested: the model hallucinating an ABV when none is printed (now forbidden in the
+  extraction prompt; the model returns null), and over-strict class/type matching (now numeric for
+  ABV and containment-aware + escalated for class/type). Unreadable images return a friendly result
+  rather than a 500. The deterministic logic has a unit-test suite (`npm run test`, no Bedrock).
 - **Prompt caching is not yet enabled** — the biggest remaining batch cost lever.
 - **PDF handling renders the first page only.**
 - The result UI shows extracted vs expected values, not bounding-box overlays on the image

@@ -14,8 +14,10 @@ export interface FieldResult {
 }
 
 export interface VerifyResult {
-  overall: Status;
-  beverageType: string;
+  overall: Status | "unreadable";
+  unreadable?: boolean;
+  message?: string;
+  beverageType: string | null;
   imageQuality: { legible: boolean; issues: string[] };
   fields: FieldResult[];
   dimensions: { match: FieldResult[]; regulatory: FieldResult[] };

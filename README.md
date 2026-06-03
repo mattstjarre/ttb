@@ -111,11 +111,22 @@ syncs to S3, and invalidates CloudFront.
 
 **Live demo:** https://ttb.stjarre.com
 
-## Evaluation harness
+## Testing & evaluation
 
-`npm run smoke` renders synthetic labels (compliant + deliberately non-compliant) and runs
-the full pipeline against them. The broader accuracy harness — ground-truth scoring and a
-Nova Lite vs Haiku bake-off, plus real public COLA samples — is expanded in `eval/`.
+```bash
+npm run test    # unit tests — deterministic logic (normalize/compare/rules). No Bedrock, <1s.
+npm run smoke   # 2 synthetic labels through the full pipeline (compliant + broken). Needs Bedrock.
+npm run eval    # 13 ground-truthed synthetic labels; scores extraction + verdict accuracy.
+npm run eval -- --bakeoff   # Nova Lite vs Claude Haiku comparison.
+```
+
+- **Unit tests** (`backend/verify/test/`) cover the judgment cases (STONE'S THROW family),
+  warning-evasion detection (title-case / partial / reworded / missing), required-field logic,
+  numeric ABV matching, and class/type containment — all free and CI-friendly.
+- **Eval harness** (`eval/`) scores extraction accuracy and verdict correctness against ground
+  truth, with a Nova-vs-Haiku bake-off and a `--dir` mode for real public COLA images. The
+  fixtures include regression cases for issues found in hands-on testing (ABV hallucination on
+  unlabeled bottles; over-strict class/type matching).
 
 ## License
 

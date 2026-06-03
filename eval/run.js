@@ -39,7 +39,12 @@ function scoreExtraction(fields, gt) {
   const add = (name, ok) => checks.push({ name, ok: !!ok });
   if (gt.brandName != null) add("brandName", normalizedEqual(fields?.brandName?.value, gt.brandName));
   if (gt.classType != null) add("classType", normalizedEqual(fields?.classType?.value, gt.classType));
-  if (gt.abv != null) add("abv", Number(fields?.alcoholContent?.abv) === gt.abv);
+  if (gt.abv !== undefined) {
+    // gt.abv === null means the label has NO ABV printed; the model must report
+    // null (not hallucinate a value).
+    const exAbv = fields?.alcoholContent?.abv;
+    add("abv", gt.abv === null ? exAbv == null : Number(exAbv) === gt.abv);
+  }
   if (gt.netContents != null) add("netContents", normalizedEqual(fields?.netContents?.value, gt.netContents));
   if (gt.warningPresent != null) add("warningPresent", Boolean(fields?.governmentWarning?.present) === gt.warningPresent);
   if (gt.warningHeadingAllCaps != null)

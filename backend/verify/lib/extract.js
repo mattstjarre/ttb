@@ -37,10 +37,15 @@ const INSTRUCTIONS = `Extract the following from the label image and respond wit
 
 Rules:
 - "value" is the literal printed text. Use null (not "") when a field is absent.
-- For alcoholContent, also parse numeric "abv" (percent) and "proof" when shown.
+- CRITICAL — do not invent or infer. Only report what is VISIBLY PRINTED on the label. If a field
+  is not printed, return null. Never guess, calculate, or fill in a plausible value.
+- For alcoholContent: only report abv/proof if they are actually printed. Do NOT derive ABV from
+  proof, or proof from ABV, or estimate either from the class/type. If no alcohol content is printed,
+  set value, abv, and proof all to null — do not make one up.
 - Transcribe governmentWarning.text exactly as printed, preserving wording. Set headingAllCaps
-  to false if the heading is title-case or lowercase (e.g. "Government Warning:").
-- confidence reflects how clearly you could read that field.`;
+  to false if the heading is title-case or lowercase (e.g. "Government Warning:"). If only part of the
+  statutory warning is present, transcribe exactly what is there (do not complete it).
+- confidence reflects how clearly you could read that field; use a low value when unsure or guessing.`;
 
 async function extract(imageBytes, mimeType, modelId = EXTRACT_MODEL) {
   const format = imageFormatFor(mimeType);

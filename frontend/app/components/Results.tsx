@@ -2,7 +2,15 @@
 
 import type { FieldResult, Status, VerifyResult } from "../lib/types";
 
-export function StatusBadge({ status }: { status: Status }) {
+export function StatusBadge({ status }: { status: Status | "unreadable" }) {
+  if (status === "unreadable") {
+    return (
+      <span className="badge warn">
+        <span className="dot" aria-hidden />
+        Unreadable
+      </span>
+    );
+  }
   const text = status === "pass" ? "Pass" : status === "warn" ? "Review" : "Fail";
   return (
     <span className={`badge ${status}`}>
@@ -60,7 +68,18 @@ function Group({ title, desc, items }: { title: string; desc: string; items: Fie
 }
 
 export default function Results({ result }: { result: VerifyResult }) {
-  const r = ROLLUP[result.overall];
+  if (result.unreadable) {
+    return (
+      <div className="alert warn" role="status">
+        <span className="a-icon" aria-hidden>!</span>
+        <div>
+          <h2>Couldn&rsquo;t read this label</h2>
+          <p>{result.message || "Please upload a clearer image."}</p>
+        </div>
+      </div>
+    );
+  }
+  const r = ROLLUP[result.overall as Status];
   const warning = result.extraction?.fields?.governmentWarning as
     | { text?: string }
     | undefined;

@@ -1,0 +1,76 @@
+"use strict";
+
+const { test } = require("node:test");
+const assert = require("node:assert");
+const { compareMatch, compareRegulatory, parseAbv } = require("../lib/compare");
+
+const field = (value, extra = {}) => ({ value, confidence: 0.9, ...extra });
+const one = (fields, app) => compareMatch(fields, app)[0];
+
+test("parseAbv: percent, proof, bare number, and non-ABV", () => {
+  assert.equal(parseAbv("45% Alc./Vol. (90 Proof)"), 45);
+  assert.equal(parseAbv("90 proof"), 45);
+  assert.equal(parseAbv("45"), 45);
+  assert.equal(parseAbv("750 mL"), null);
+});
+
+test("ABV matches NUMERICALLY despite different formatting (the reported bug)", () => {
+  const fields = { alcoholContent: field("45% Alc./Vol. (90 Proof)", { abv: 45 }) };
+  assert.equal(one(fields, { alcoholContent: "45%" }).status, "pass");
+});
+
+test("ABV genuine mismatch fails", () => {
+  const fields = { alcoholContent: field("40% Alc./Vol.", { abv: 40 }) };
+  assert.equal(one(fields, { alcoholContent: "45%" }).status, "fail");
+});
+
+test("brand: case/punctuation normalization passes (STONE'S THROW)", () => {
+  const fields = { brandName: field("STONE'S THROW") };
+  assert.equal(one(fields, { brandName: "Stone's Throw" }).status, "pass");
+});
+
+test("class/type: more-specific designation passes via containment (the reported bug)", () => {
+  const fields = { classType: field("Kentucky Straight Bourbon Whiskey") };
+  assert.equal(one(fields, { classType: "Straight Bourbon Whiskey" }).status, "pass");
+});
+
+test("class/type: genuine mismatch is escalated, not hard-failed", () => {
+  const fields = { classType: field("Kentucky Straight Bourbon Whiskey") };
+  assert.equal(one(fields, { classType: "London Dry Gin" }).needsJudgment, true);
+});
+
+test("missing extracted value fails the match", () => {
+  const fields = { brandName: field(null) };
+  assert.equal(one(fields, { brandName: "Old Tom Distillery" }).status, "fail");
+});
+
+test("no application -> no match results (regulatory-only)", () => {
+  assert.deepEqual(compareMatch({ brandName: field("X") }, null), []);
+});
+
+test("regulatory: missing warning AND missing required ABV both fail for spirits", () => {
+  const fields = {
+    brandName: field("Old Tom"),
+    classType: field("Bourbon"),
+    netContents: field("750 mL"),
+    producerName: field("Old Tom Distillery"),
+    governmentWarning: { present: false },
+  };
+  const res = compareRegulatory(fields, "distilled_spirits");
+  assert.equal(res.find((r) => r.field === "governmentWarning").status, "fail");
+  assert.equal(res.find((r) => r.field === "alcoholContent").status, "fail");
+});
+
+test("regulatory: complete compliant spirits label passes", () => {
+  const { CANONICAL_WARNING } = require("../lib/rules");
+  const fields = {
+    brandName: field("Old Tom"),
+    classType: field("Bourbon"),
+    alcoholContent: field("45% Alc./Vol.", { abv: 45 }),
+    netContents: field("750 mL"),
+    producerName: field("Old Tom Distillery"),
+    governmentWarning: { present: true, text: CANONICAL_WARNING, headingAllCaps: true, appearsBold: true },
+  };
+  const res = compareRegulatory(fields, "distilled_spirits");
+  assert.ok(res.every((r) => r.status === "pass"));
+});

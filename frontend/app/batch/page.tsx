@@ -19,7 +19,7 @@ interface Item {
 
 const CONCURRENCY = 3; // gentle on the Bedrock rate quota
 
-const STATUS_RANK: Record<Status, number> = { fail: 0, warn: 1, pass: 2 };
+const STATUS_RANK: Record<string, number> = { unreadable: 0, fail: 0, warn: 1, pass: 2 };
 
 export default function BatchPage() {
   const [items, setItems] = useState<Item[]>([]);

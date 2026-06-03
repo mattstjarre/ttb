@@ -57,7 +57,7 @@ function labelSvg(o) {
     <text x="400" y="180" text-anchor="middle" font-family="Georgia, serif" font-size="56" font-weight="bold" fill="#1a1a1a" letter-spacing="2">${esc(o.brand)}</text>
     <line x1="180" y1="220" x2="620" y2="220" stroke="#1a1a1a" stroke-width="2"/>
     <text x="400" y="300" text-anchor="middle" font-family="Georgia, serif" font-size="29" fill="#2b2b2b">${esc(o.classType)}</text>
-    <text x="400" y="470" text-anchor="middle" font-family="Georgia, serif" font-size="33" fill="#1a1a1a">${esc(o.alc)}</text>
+    ${o.alc ? `<text x="400" y="470" text-anchor="middle" font-family="Georgia, serif" font-size="33" fill="#1a1a1a">${esc(o.alc)}</text>` : ""}
     <text x="400" y="540" text-anchor="middle" font-family="Georgia, serif" font-size="27" fill="#2b2b2b">${esc(o.net)}</text>
     <text x="400" y="650" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#444">${esc(o.producer)}</text>
     ${warningEls}
@@ -168,6 +168,49 @@ const FIXTURES = [
     BASE_GT,
     BASE_APP,
     "pass"
+  ),
+  // --- Adversarial / regression fixtures (surfaced by hands-on testing) ---
+  fixture(
+    "missing-abv",
+    "No ABV printed: model must return null (not hallucinate one); spirits then fail on missing required element",
+    { ...BASE, alc: null },
+    { ...BASE_GT, abv: null },
+    // Application omits alcoholContent so we isolate the regulatory/hallucination check.
+    (() => { const a = { ...BASE_APP }; delete a.alcoholContent; return a; })(),
+    "fail"
+  ),
+  fixture(
+    "abv-format",
+    "Label '45% Alc./Vol. (90 Proof)' vs application '45%' -> numeric match, pass",
+    BASE,
+    BASE_GT,
+    { ...BASE_APP, alcoholContent: "45%" },
+    "pass"
+  ),
+  fixture(
+    "classtype-variation",
+    "Label 'Kentucky Straight Bourbon Whiskey' vs application 'Straight Bourbon Whiskey' -> containment, pass",
+    BASE,
+    BASE_GT,
+    { ...BASE_APP, classType: "Straight Bourbon Whiskey" },
+    "pass"
+  ),
+  fixture(
+    "partial-warning",
+    "Only clause (1) of the warning is present -> fail (must be complete)",
+    {
+      ...BASE,
+      warning: {
+        heading: "GOVERNMENT WARNING:",
+        bold: true,
+        body:
+          "(1) According to the Surgeon General, women should not drink alcoholic beverages " +
+          "during pregnancy because of the risk of birth defects.",
+      },
+    },
+    BASE_GT,
+    BASE_APP,
+    "fail"
   ),
 ];
 
