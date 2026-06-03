@@ -1,0 +1,48 @@
+export type Status = "pass" | "warn" | "fail";
+
+export interface FieldResult {
+  field: string;
+  label: string;
+  dimension: "match" | "regulatory";
+  status: Status;
+  extracted?: string | null;
+  expected?: string | null;
+  confidence?: number;
+  reason: string;
+  similarity?: number;
+  judged?: boolean;
+}
+
+export interface VerifyResult {
+  overall: Status;
+  beverageType: string;
+  imageQuality: { legible: boolean; issues: string[] };
+  fields: FieldResult[];
+  dimensions: { match: FieldResult[]; regulatory: FieldResult[] };
+  extraction: { fields: Record<string, unknown>; model: string };
+  escalations: Array<{ field: string; equivalent: boolean; reason: string }>;
+  usage: {
+    extract: { model: string; inputTokens: number; outputTokens: number; costUsd: number };
+    escalation: { tokens: { inputTokens: number; outputTokens: number }; costUsd: number };
+    totalCostUsd: number;
+  };
+  latencyMs: number;
+}
+
+export interface Application {
+  beverageType?: string;
+  brandName?: string;
+  classType?: string;
+  alcoholContent?: string;
+  netContents?: string;
+  producerName?: string;
+  producerAddress?: string;
+  countryOfOrigin?: string;
+}
+
+export interface PreparedImage {
+  base64: string;
+  mimeType: string;
+  previewUrl: string;
+  fileName: string;
+}

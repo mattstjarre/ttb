@@ -14,6 +14,14 @@ cdk.out/
 infra/**/*.js
 infra/**/*.d.ts
 
+# CDK deploy outputs (written by `cdk deploy --outputs-file`)
+cdk-outputs.json
+infra/cdk-outputs.json
+
+# CDK context cache (account-specific hosted-zone lookups; keep the repo portable)
+cdk.context.json
+infra/cdk.context.json
+
 # Env & secrets
 .env
 .env.*

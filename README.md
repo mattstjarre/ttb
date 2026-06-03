@@ -64,25 +64,55 @@ ttb/
 
 ## Setup
 
-> _TBD — added with the infra and app code._
+Requires Node.js 24+ and AWS credentials with Amazon Bedrock access (Nova Lite, Nova Micro,
+Claude Haiku) in `us-east-1`.
 
 ```bash
-npm install
+npm install                  # root tooling (sharp, for the eval harness)
+( cd infra && npm install )  # CDK
+( cd backend/verify && npm install )   # Lambda runtime deps (bundled at deploy time)
+( cd frontend && npm install )         # Next.js app
 ```
 
 ## Run locally
 
-> _TBD — added with the frontend. Local mode runs without auth (`AUTH_MODE=open`)._
+```bash
+# Backend pipeline smoke test (renders 2 labels, runs the full verify() pipeline):
+npm run smoke
+
+# Frontend dev server (point it at a deployed API, or run AUTH_MODE=open):
+cd frontend && NEXT_PUBLIC_API_URL=<api-url> npm run dev
+```
 
 ## Deploy
 
-> _TBD — added with the infra. `npm run deploy` provisions the stack; a deployed URL is
-> provided for evaluation._
+The CDK stack is parameterized by context. With no context it deploys standalone (default
+CloudFront URL, no login). With a domain + shared table it deploys to a subdomain with the
+platform auth pattern.
+
+```bash
+# Standalone (fresh account): default CloudFront URL, AUTH_MODE=open
+npm run deploy:infra
+npm run deploy:frontend
+
+# Platform deploy (this project): ttb.stjarre.com on the *.stjarre.com cert.
+# (Omit -c mainTableName to stay in open mode for evaluation.)
+cd infra && npx cdk deploy --require-approval never --outputs-file cdk-outputs.json \
+  -c domainName=stjarre.com -c subdomain=ttb \
+  -c certificateArn=arn:aws:acm:us-east-1:<account>:certificate/<id>
+cd .. && npm run deploy:frontend
+```
+
+`deploy:frontend` reads `infra/cdk-outputs.json`, builds the SPA against the deployed API,
+syncs to S3, and invalidates CloudFront.
+
+**Live demo:** https://ttb.stjarre.com
 
 ## Evaluation harness
 
-> _TBD — added with `eval/`. Scores extraction accuracy against ground-truth labels and
-> compares Nova Lite vs Haiku._
+`npm run smoke` renders synthetic labels (compliant + deliberately non-compliant) and runs
+the full pipeline against them. The broader accuracy harness — ground-truth scoring and a
+Nova Lite vs Haiku bake-off, plus real public COLA samples — is expanded in `eval/`.
 
 ## License
 

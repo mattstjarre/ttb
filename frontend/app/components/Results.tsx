@@ -1,0 +1,113 @@
+"use client";
+
+import type { FieldResult, Status, VerifyResult } from "../lib/types";
+
+export function StatusBadge({ status }: { status: Status }) {
+  const text = status === "pass" ? "Pass" : status === "warn" ? "Review" : "Fail";
+  return (
+    <span className={`badge ${status}`}>
+      <span className="dot" aria-hidden />
+      {text}
+    </span>
+  );
+}
+
+const ROLLUP: Record<Status, { icon: string; title: string; body: string }> = {
+  pass: { icon: "✓", title: "Label passes all checks", body: "Every checked field matches and all required elements are present and correctly formatted." },
+  warn: { icon: "!", title: "Label needs a human review", body: "Most checks passed, but one or more items should be confirmed by an agent." },
+  fail: { icon: "✕", title: "Issues found on this label", body: "One or more checks failed. See the flagged items below." },
+};
+
+function Row({ f }: { f: FieldResult }) {
+  return (
+    <div className="row">
+      <StatusBadge status={f.status} />
+      <div className="r-main">
+        <div className="r-label">{f.label}</div>
+        <div className="r-reason">{f.reason}</div>
+        {(f.extracted != null || f.expected != null) && (
+          <div className="r-values">
+            {f.extracted != null && (
+              <span>
+                <span className="k">On label:</span> <b>{f.extracted || "—"}</b>
+              </span>
+            )}
+            {f.expected != null && (
+              <span>
+                <span className="k">Application:</span> <b>{f.expected}</b>
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Group({ title, desc, items }: { title: string; desc: string; items: FieldResult[] }) {
+  if (!items.length) return null;
+  return (
+    <div className="result-group">
+      <div className="group-head">
+        <h3>{title}</h3>
+        <span className="desc">{desc}</span>
+      </div>
+      {items.map((f, i) => (
+        <Row key={`${f.field}-${i}`} f={f} />
+      ))}
+    </div>
+  );
+}
+
+export default function Results({ result }: { result: VerifyResult }) {
+  const r = ROLLUP[result.overall];
+  const warning = result.extraction?.fields?.governmentWarning as
+    | { text?: string }
+    | undefined;
+  const quality = result.imageQuality;
+
+  return (
+    <div>
+      <div className={`alert ${result.overall}`} role="status">
+        <span className="a-icon" aria-hidden>{r.icon}</span>
+        <div>
+          <h2>{r.title}</h2>
+          <p>{r.body}</p>
+        </div>
+      </div>
+
+      {quality && !quality.legible && (
+        <div className="banner-note">
+          Image quality may be limited{quality.issues?.length ? ` (${quality.issues.join(", ")})` : ""}.
+          Consider a clearer photo for the most reliable read.
+        </div>
+      )}
+
+      <Group title="Application match" desc="label vs. claimed values" items={result.dimensions.match} />
+      <Group title="TTB requirements" desc="label vs. federal labeling rules" items={result.dimensions.regulatory} />
+
+      {warning?.text && (
+        <div className="result-group">
+          <div className="group-head">
+            <h3>Government warning, as read</h3>
+          </div>
+          <div className="warning-quote">{warning.text}</div>
+        </div>
+      )}
+
+      <div className="meta-line">
+        <span>Read in <b>{(result.latencyMs / 1000).toFixed(1)}s</b></span>
+        <span>Model cost <b>${result.usage.totalCostUsd.toFixed(4)}</b></span>
+        <span>Extractor <b>{shortModel(result.usage.extract.model)}</b></span>
+        {result.escalations?.length > 0 && <span>Escalations <b>{result.escalations.length}</b></span>}
+      </div>
+    </div>
+  );
+}
+
+function shortModel(id: string) {
+  if (id.includes("nova-lite")) return "Nova Lite";
+  if (id.includes("haiku")) return "Claude Haiku";
+  if (id.includes("sonnet")) return "Claude Sonnet";
+  return id;
+}
