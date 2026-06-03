@@ -157,3 +157,87 @@ export const SAMPLES = [
     note: "Government warning is title case, not all caps — non-compliant.",
   },
 ];
+
+// Real-world labels (phone photos provided by the operator). The image files
+// live in frontend/public/samples/real/ and are referenced, not generated —
+// gen-samples.mjs includes any whose file is present. These are real third-party
+// back labels: a qualitative test of the pipeline on imperfect photos (glare,
+// angle, curved glass, decorative fonts) — Jenny's "images that aren't perfectly
+// shot" case. No hard-asserted verdict (real-photo extraction varies).
+export const REAL = [
+  {
+    id: "aviana",
+    name: "Aviana — Cabernet (real photo)",
+    beverageType: "wine",
+    file: "aviana.jpg",
+    application: {
+      beverageType: "wine",
+      brandName: "Aviana",
+      classType: "Cabernet Sauvignon",
+      alcoholContent: "13.5% Alc./Vol.",
+      netContents: "750 mL",
+      producerName: "C. Mondavi & Family",
+    },
+    note: "Real photo — imported French wine back label.",
+  },
+  {
+    id: "kaiyo",
+    name: "Kaiyō — Japanese Whisky (real photo)",
+    beverageType: "distilled_spirits",
+    file: "kaiyo.jpg",
+    application: {
+      beverageType: "distilled_spirits",
+      brandName: "Kaiyō",
+      classType: "Whisky",
+      alcoholContent: "48% Alc./Vol.",
+      netContents: "750 mL",
+      producerName: "Park Street Imports",
+    },
+    note: "Real photo — boxed warning on curved glass with glare.",
+  },
+  {
+    id: "diamore",
+    name: "di Amore — Amaretto (real photo)",
+    beverageType: "distilled_spirits",
+    file: "diamore.jpg",
+    application: {
+      beverageType: "distilled_spirits",
+      brandName: "di Amore",
+      classType: "Amaretto",
+      netContents: "750 mL",
+      producerName: "Barton Distilling Company",
+    },
+    note: "Real photo — back label only; the ABV is on the front (expect an ABV flag).",
+  },
+  {
+    id: "talma",
+    name: "Talma — Garnacha (real photo)",
+    beverageType: "wine",
+    file: "talma.jpg",
+    application: {
+      beverageType: "wine",
+      brandName: "Talma",
+      classType: "Garnacha",
+      alcoholContent: "13% Alc./Vol.",
+      netContents: "750 mL",
+      producerName: "Bodegas Bastida",
+    },
+    note: "Real photo — low-contrast label photographed at an angle.",
+  },
+  {
+    id: "espolon",
+    name: "Espolòn — Tequila Blanco (real photo)",
+    beverageType: "distilled_spirits",
+    file: "espolon.jpg",
+    application: {
+      beverageType: "distilled_spirits",
+      brandName: "Espolòn",
+      classType: "Tequila Blanco",
+      alcoholContent: "40% Alc./Vol. (80 Proof)",
+      netContents: "750 mL",
+      producerName: "Destiladora San Nicolas",
+    },
+    note: "Real photo — decorative artwork; warning split across the layout.",
+  },
+];
+

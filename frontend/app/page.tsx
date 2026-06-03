@@ -126,9 +126,12 @@ export default function Home() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={s.images[0]} alt="" />
                   <div className="s-meta">
-                    <span className="s-bev">
-                      {BEV_LABEL[s.beverageType]}
-                      {s.images.length > 1 ? ` · ${s.images.length} images` : ""}
+                    <span className="s-badges">
+                      <span className="s-bev">
+                        {BEV_LABEL[s.beverageType]}
+                        {s.images.length > 1 ? ` · ${s.images.length} images` : ""}
+                      </span>
+                      {s.real && <span className="s-real">📷 Real photo</span>}
                     </span>
                     <div className="s-name">{s.name}</div>
                     <div className="s-note">{s.note}</div>

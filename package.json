@@ -21,6 +21,7 @@
     "seed:tool": "node scripts/seed-tool.cjs",
     "gen:samples": "node scripts/gen-samples.mjs",
     "test:samples": "node scripts/test-samples.mjs",
+    "test:real": "node scripts/test-real.mjs",
     "smoke": "node eval/smoke.js",
     "eval": "node eval/run.js",
     "eval:fetch-cola": "node eval/fetch-cola-samples.js",

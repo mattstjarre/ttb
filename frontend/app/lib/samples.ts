@@ -6,6 +6,7 @@ export interface SampleApplication {
   application: Record<string, string>;
   images: string[];
   note: string;
+  real: boolean;
 }
 
 export const SAMPLE_APPLICATIONS: SampleApplication[] = [
@@ -25,7 +26,8 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
       "/samples/old-tom-0.png",
       "/samples/old-tom-1.png"
     ],
-    "note": "Two-image application — the government warning is on the back label."
+    "note": "Two-image application — the government warning is on the back label.",
+    "real": false
   },
   {
     "id": "stones-throw",
@@ -42,7 +44,8 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "images": [
       "/samples/stones-throw-0.png"
     ],
-    "note": "Brand is ALL CAPS on the label, title case on the application — should still match."
+    "note": "Brand is ALL CAPS on the label, title case on the application — should still match.",
+    "real": false
   },
   {
     "id": "ridgeline-cab",
@@ -60,7 +63,8 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
       "/samples/ridgeline-cab-0.png",
       "/samples/ridgeline-cab-1.png"
     ],
-    "note": "Two-image wine application — front label plus a separate back with the warning."
+    "note": "Two-image wine application — front label plus a separate back with the warning.",
+    "real": false
   },
   {
     "id": "north-peak-ipa",
@@ -77,7 +81,8 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "images": [
       "/samples/north-peak-ipa-0.png"
     ],
-    "note": "Malt beverage — all elements present."
+    "note": "Malt beverage — all elements present.",
+    "real": false
   },
   {
     "id": "eagle-ridge-abv",
@@ -94,7 +99,8 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "images": [
       "/samples/eagle-ridge-abv-0.png"
     ],
-    "note": "Application claims 40% ABV but the label prints 45% — mismatch."
+    "note": "Application claims 40% ABV but the label prints 45% — mismatch.",
+    "real": false
   },
   {
     "id": "silver-fox-warning",
@@ -111,6 +117,7 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "images": [
       "/samples/silver-fox-warning-0.png"
     ],
-    "note": "Government warning is title case, not all caps — non-compliant."
+    "note": "Government warning is title case, not all caps — non-compliant.",
+    "real": false
   }
 ];
