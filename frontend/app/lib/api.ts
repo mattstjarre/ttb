@@ -1,12 +1,40 @@
 import type { Application, VerifyResult } from "./types";
 
-// API base injected at build time from the CDK ApiUrl output. Trailing slash
-// trimmed so `${API}/verify` is clean.
 const API = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 
+// The session token is shared across *.stjarre.com via a domain cookie — the
+// same mechanism the dashboard and agent app use. So signing in on
+// app.stjarre.com is recognized here automatically (SSO across subdomains).
+const TOKEN_COOKIE = "session_token";
+const TOKEN_EXPIRY_DAYS = 7;
+export const DASHBOARD_URL = "https://app.stjarre.com";
+
+function cookieDomain(): string {
+  if (typeof window === "undefined") return "";
+  return window.location.hostname.endsWith(".stjarre.com") ? "; domain=.stjarre.com" : "";
+}
+
+export function getToken(): string | null {
+  if (typeof document === "undefined") return null;
+  const m = document.cookie.match(new RegExp(`(?:^|; )${TOKEN_COOKIE}=([^;]*)`));
+  return m ? m[1] : null;
+}
+
+export function setToken(token: string): void {
+  const expires = new Date(Date.now() + TOKEN_EXPIRY_DAYS * 864e5).toUTCString();
+  document.cookie = `${TOKEN_COOKIE}=${token}; expires=${expires}; path=/${cookieDomain()}; SameSite=Lax; Secure`;
+}
+
+export function clearToken(): void {
+  document.cookie = `${TOKEN_COOKIE}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/${cookieDomain()}; SameSite=Lax; Secure`;
+}
+
+export function logout(): void {
+  clearToken();
+}
+
 function authHeader(): Record<string, string> {
-  if (typeof window === "undefined") return {};
-  const token = window.localStorage.getItem("ttb_token");
+  const token = getToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
@@ -46,15 +74,27 @@ export async function getConfig(): Promise<{ authMode: string; status: string }>
   return res.json();
 }
 
-export function setGuestToken(token: string) {
-  if (typeof window !== "undefined") window.localStorage.setItem("ttb_token", token);
+export interface MeUser {
+  email?: string;
+  name?: string;
+  role?: "admin" | "user";
+  isGuest?: boolean;
 }
 
-export function hasToken(): boolean {
-  return typeof window !== "undefined" && !!window.localStorage.getItem("ttb_token");
+// Access gate: ask the API who we are. 200 = authorized; 403 = signed in but
+// the Label Verification tool isn't assigned; 401 = not signed in.
+export async function checkAccess(): Promise<{ status: number; authorized: boolean; user: MeUser | null }> {
+  const res = await fetch(`${API}/me`, { headers: authHeader() });
+  let body: { authorized?: boolean; user?: MeUser } = {};
+  try {
+    body = await res.json();
+  } catch {
+    /* non-JSON */
+  }
+  return { status: res.status, authorized: res.ok && !!body.authorized, user: body.user || null };
 }
 
-// Exchange a guest access code for a session token (the guest "login").
+// Exchange a guest access code for a session (the guest "login").
 export async function redeemGuest(code: string): Promise<{ token: string; user: { name: string } }> {
   if (!API) throw new Error("API URL is not configured.");
   const res = await fetch(`${API}/auth/redeem-guest`, {
@@ -64,7 +104,7 @@ export async function redeemGuest(code: string): Promise<{ token: string; user: 
   });
   if (!res.ok) await asError(res);
   const data = await res.json();
-  setGuestToken(data.token);
+  setToken(data.token);
   return data;
 }
 

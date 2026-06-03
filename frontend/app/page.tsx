@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Upload from "./components/Upload";
 import ApplicationForm from "./components/ApplicationForm";
 import Results from "./components/Results";
-import { verifyLabel, apiConfigured, getConfig, hasToken } from "./lib/api";
+import Gate from "./components/Gate";
+import { verifyLabel, apiConfigured } from "./lib/api";
 import type { Application, PreparedImage, VerifyResult } from "./lib/types";
 
 export default function Home() {
@@ -13,15 +14,6 @@ export default function Home() {
   const [result, setResult] = useState<VerifyResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [authMode, setAuthMode] = useState<string | null>(null);
-
-  useEffect(() => {
-    getConfig()
-      .then((c) => setAuthMode(c.authMode))
-      .catch(() => {});
-  }, []);
-
-  const needsAccess = authMode === "platform" && !hasToken();
 
   function cleanApplication(a: Application): Application {
     const out: Application = {};
@@ -50,6 +42,7 @@ export default function Home() {
   }
 
   return (
+    <Gate>
     <div className="container">
       <div className="page-intro">
         <h1>Verify a label</h1>
@@ -63,13 +56,6 @@ export default function Home() {
         <div className="banner-note">
           Heads up: this build has no API endpoint configured, so verification won&rsquo;t run. (Set
           <code> NEXT_PUBLIC_API_URL</code> at build time.)
-        </div>
-      )}
-
-      {needsAccess && (
-        <div className="banner-note">
-          This tool requires access. Open the <b>guest link</b> you were given to sign in, then
-          return here.
         </div>
       )}
 
@@ -122,5 +108,6 @@ export default function Home() {
         </div>
       </div>
     </div>
+    </Gate>
   );
 }

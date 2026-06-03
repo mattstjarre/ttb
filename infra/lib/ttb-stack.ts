@@ -183,6 +183,7 @@ export class TtbStack extends cdk.Stack {
 
     const integ = new apigateway.LambdaIntegration(apiLambda);
     api.root.addResource("config").addMethod("GET", integ); // client bootstrap (authMode, etc.)
+    api.root.addResource("me").addMethod("GET", integ); // access gate: who am I / authorized?
     api.root.addResource("auth").addResource("redeem-guest").addMethod("POST", integ); // guest code -> session
     api.root.addResource("verify").addMethod("POST", integ); // single label, synchronous
     const batch = api.root.addResource("batch");

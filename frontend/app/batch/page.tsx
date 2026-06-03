@@ -5,6 +5,7 @@ import Link from "next/link";
 import { prepareImage } from "../lib/image";
 import { verifyLabel } from "../lib/api";
 import { StatusBadge } from "../components/Results";
+import Gate from "../components/Gate";
 import type { PreparedImage, Status, VerifyResult } from "../lib/types";
 
 type ItemState = "queued" | "reading" | "verifying" | "done" | "error";
@@ -94,6 +95,7 @@ export default function BatchPage() {
   });
 
   return (
+    <Gate>
     <div className="container">
       <div className="page-intro">
         <h1>Batch check</h1>
@@ -197,5 +199,6 @@ export default function BatchPage() {
         </div>
       )}
     </div>
+    </Gate>
   );
 }

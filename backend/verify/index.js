@@ -44,6 +44,15 @@ exports.handler = async (event) => {
       return respond(200, { service: "ttb-label-verification", authMode: AUTH_MODE, status: "ok" }, origin);
     }
 
+    // Who am I? Powers the frontend access gate (matches the agent's pattern).
+    if (resource === "/me" && method === "GET") {
+      const auth = await getAuthContext(event);
+      if (!auth.authorized) {
+        return respond(auth.status || 401, { authorized: false, user: auth.user || null }, origin);
+      }
+      return respond(200, { authorized: true, user: auth.user || null, isGuest: !!auth.guestCode }, origin);
+    }
+
     // Guest redemption is unauthenticated — it IS the login step.
     if (resource === "/auth/redeem-guest" && method === "POST") {
       const { code } = JSON.parse(event.body || "{}");
