@@ -24,7 +24,15 @@ console.log(`API   ${apiUrl}\nbucket ${bucket}\ncf     ${distributionId}\n`);
 const run = (cmd, opts = {}) => execSync(cmd, { stdio: "inherit", ...opts });
 
 run("npm run build", { cwd: "frontend", env: { ...process.env, NEXT_PUBLIC_API_URL: apiUrl } });
-run(`aws s3 sync frontend/out/ s3://${bucket}/ --delete`);
+
+// Sample images live in S3 only (not in the repo). Sync the app with --delete,
+// but EXCLUDE the samples prefix so an S3-stored sample image isn't clobbered
+// just because this build doesn't have it locally...
+run(`aws s3 sync frontend/out/ s3://${bucket}/ --delete --exclude "samples/*"`);
+// ...then upload whatever sample images ARE present locally (no --delete), so
+// regenerated synthetic + any dropped-in real photos get published.
+run(`aws s3 sync frontend/out/samples/ s3://${bucket}/samples/`);
+
 run(`aws cloudfront create-invalidation --distribution-id ${distributionId} --paths "/*"`);
 
 console.log(`\nDeployed: ${out.SiteUrl}`);

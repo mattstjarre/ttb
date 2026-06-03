@@ -36,6 +36,15 @@ eval/samples/cola/
 # Assignment brief — contains internal interview notes; do not publish
 *.docx
 
+# Sample label images are stored in S3, not committed. Synthetic ones regenerate
+# from scripts/samples-data.mjs via `npm run gen:samples`; real photos are
+# third-party. The generators + the manifest (frontend/app/lib/samples.ts) are
+# the source of truth.
+frontend/public/samples/**/*.png
+frontend/public/samples/**/*.jpg
+frontend/public/samples/**/*.jpeg
+frontend/public/samples/**/*.webp
+
 # Editor / OS
 .DS_Store
 Thumbs.db
