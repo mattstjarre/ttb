@@ -34,7 +34,12 @@ function extractedValue(fields, key) {
 // thing (e.g. label "Kentucky Straight Bourbon Whiskey" vs application
 // "Straight Bourbon Whiskey"). Brand name is intentionally excluded — it should
 // match closely.
-const CONTAINMENT_FIELDS = new Set(["classType", "producerName", "producerAddress"]);
+const CONTAINMENT_FIELDS = new Set(["classType", "producerName", "producerAddress", "countryOfOrigin"]);
+
+// Fields that are genuinely ambiguous on real labels — a label may name both an
+// importer and a foreign producer, and the country often appears only inside the
+// address. A mismatch here warrants agent review, not an automatic rejection.
+const SOFT_FIELDS = new Set(["producerName", "producerAddress", "countryOfOrigin"]);
 
 // Parse an ABV percentage from a free-form alcohol-content string.
 // "45% Alc./Vol. (90 Proof)" -> 45, "90 proof" -> 45, "45" -> 45.
@@ -111,6 +116,10 @@ function judgeField(key, extracted, expected, confidence) {
   // Descriptive fields: one phrasing contained in the other is the same product.
   if (CONTAINMENT_FIELDS.has(key) && ne.length > 3 && nx.length > 3 && (ne.includes(nx) || nx.includes(ne))) {
     return { ...base, status: "pass", reason: `Matches (one is a more specific ${base.label.toLowerCase()})` };
+  }
+  // Ambiguous fields (producer/importer, country) -> flag for review, don't reject.
+  if (SOFT_FIELDS.has(key)) {
+    return { ...base, status: "warn", reason: `Differs from claimed "${expected}" — please verify` };
   }
   const sim = similarity(extracted, expected);
   // Class/type wording varies a lot legitimately — always let a model judge a

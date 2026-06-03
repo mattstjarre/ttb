@@ -127,8 +127,11 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "application": {
       "beverageType": "wine",
       "brandName": "Aviana",
+      "classType": "Cabernet Sauvignon",
       "alcoholContent": "13.5% Alc./Vol.",
-      "netContents": "750 mL"
+      "netContents": "750 mL",
+      "producerName": "C. Mondavi & Family",
+      "countryOfOrigin": "France"
     },
     "images": [
       "/samples/real/aviana.jpg"
@@ -143,8 +146,11 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "application": {
       "beverageType": "distilled_spirits",
       "brandName": "Kaiyō",
+      "classType": "Whisky",
       "alcoholContent": "48% Alc./Vol.",
-      "netContents": "750 mL"
+      "netContents": "750 mL",
+      "producerName": "Park Street Imports",
+      "countryOfOrigin": "Japan"
     },
     "images": [
       "/samples/real/kaiyo.jpg"
@@ -159,12 +165,14 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "application": {
       "beverageType": "distilled_spirits",
       "brandName": "di Amore",
-      "netContents": "750 mL"
+      "classType": "Amaretto",
+      "netContents": "750 mL",
+      "producerName": "Barton Distilling Company"
     },
     "images": [
       "/samples/real/diamore.jpg"
     ],
-    "note": "Real photo — back label only; the ABV is on the front (expect an ABV flag).",
+    "note": "Real photo — back label only; ABV is on the front, so it's correctly flagged as missing.",
     "real": true
   },
   {
@@ -174,8 +182,11 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "application": {
       "beverageType": "wine",
       "brandName": "Talma",
+      "classType": "Garnacha",
       "alcoholContent": "13% Alc./Vol.",
-      "netContents": "750 mL"
+      "netContents": "750 mL",
+      "producerName": "Bodegas Bastida",
+      "countryOfOrigin": "Spain"
     },
     "images": [
       "/samples/real/talma.jpg"
@@ -190,13 +201,16 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "application": {
       "beverageType": "distilled_spirits",
       "brandName": "Espolòn",
+      "classType": "Tequila Blanco",
       "alcoholContent": "40% Alc./Vol. (80 Proof)",
-      "netContents": "750 mL"
+      "netContents": "750 mL",
+      "producerName": "Destiladora San Nicolas",
+      "countryOfOrigin": "Mexico"
     },
     "images": [
       "/samples/real/espolon.jpg"
     ],
-    "note": "Real photo — decorative artwork; the brand is on the front (expect a brand flag).",
+    "note": "Real photo — decorative artwork; the brand is on the front, so it's correctly flagged.",
     "real": true
   }
 ];

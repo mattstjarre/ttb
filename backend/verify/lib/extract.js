@@ -37,6 +37,13 @@ const INSTRUCTIONS = `Extract the following from the label image and respond wit
 
 Rules:
 - "value" is the literal printed text. Use null (not "") when a field is absent.
+- For classType, capture the COMPLETE class/type designation as printed. For wine that means the
+  varietal/type AND any appellation together (e.g. "Cabernet Sauvignon, Vin de France"); for spirits
+  the full class (e.g. "Kentucky Straight Bourbon Whiskey", "Tequila Blanco").
+- For producerName, the responsible party. On an IMPORTED product that is the U.S. importer
+  (e.g. "Imported by …", "Sole US Importer …"), not the foreign producer. Otherwise the bottler/producer.
+- For countryOfOrigin, the stated country of origin (e.g. "Product of France"); if there is no explicit
+  statement but the producer/importer address names a foreign country, use that country.
 - CRITICAL — do not invent or infer. Only report what is VISIBLY PRINTED on the label. If a field
   is not printed, return null. Never guess, calculate, or fill in a plausible value.
 - For alcoholContent: only report abv/proof if they are actually printed. Do NOT derive ABV from

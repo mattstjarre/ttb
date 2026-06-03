@@ -173,8 +173,11 @@ export const REAL = [
     application: {
       beverageType: "wine",
       brandName: "Aviana",
+      classType: "Cabernet Sauvignon",
       alcoholContent: "13.5% Alc./Vol.",
       netContents: "750 mL",
+      producerName: "C. Mondavi & Family",
+      countryOfOrigin: "France",
     },
     note: "Real photo (rotated) — imported French wine back label.",
   },
@@ -186,8 +189,11 @@ export const REAL = [
     application: {
       beverageType: "distilled_spirits",
       brandName: "Kaiyō",
+      classType: "Whisky",
       alcoholContent: "48% Alc./Vol.",
       netContents: "750 mL",
+      producerName: "Park Street Imports",
+      countryOfOrigin: "Japan",
     },
     note: "Real photo — boxed warning on curved glass with glare.",
   },
@@ -199,9 +205,11 @@ export const REAL = [
     application: {
       beverageType: "distilled_spirits",
       brandName: "di Amore",
+      classType: "Amaretto",
       netContents: "750 mL",
+      producerName: "Barton Distilling Company",
     },
-    note: "Real photo — back label only; the ABV is on the front (expect an ABV flag).",
+    note: "Real photo — back label only; ABV is on the front, so it's correctly flagged as missing.",
   },
   {
     id: "talma",
@@ -211,8 +219,11 @@ export const REAL = [
     application: {
       beverageType: "wine",
       brandName: "Talma",
+      classType: "Garnacha",
       alcoholContent: "13% Alc./Vol.",
       netContents: "750 mL",
+      producerName: "Bodegas Bastida",
+      countryOfOrigin: "Spain",
     },
     note: "Real photo — low-contrast Spanish wine label at an angle.",
   },
@@ -224,10 +235,13 @@ export const REAL = [
     application: {
       beverageType: "distilled_spirits",
       brandName: "Espolòn",
+      classType: "Tequila Blanco",
       alcoholContent: "40% Alc./Vol. (80 Proof)",
       netContents: "750 mL",
+      producerName: "Destiladora San Nicolas",
+      countryOfOrigin: "Mexico",
     },
-    note: "Real photo — decorative artwork; the brand is on the front (expect a brand flag).",
+    note: "Real photo — decorative artwork; the brand is on the front, so it's correctly flagged.",
   },
 ];
 

@@ -7,7 +7,8 @@
 function normalizeText(input) {
   if (input == null) return "";
   return String(input)
-    .normalize("NFKC")
+    .normalize("NFKD")
+    .replace(/\p{M}+/gu, "") // strip diacritics/accents (Kaiyō -> kaiyo, Espolòn -> espolon)
     .replace(/[‘’ʼ‛`]/g, "'") // curly/odd apostrophes -> '
     .replace(/[“”]/g, '"') // curly quotes -> "
     .replace(/[–—]/g, "-") // en/em dash -> hyphen

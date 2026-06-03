@@ -9,6 +9,11 @@ test("normalizedEqual: case + curly apostrophes (Dave's STONE'S THROW case)", ()
   assert.ok(normalizedEqual("Stone’s Throw", "Stone's Throw")); // curly apostrophe
 });
 
+test("normalizedEqual: diacritics/accents are folded (Kaiyō, Espolòn)", () => {
+  assert.ok(normalizedEqual("KAIYŌ", "Kaiyo"));
+  assert.ok(normalizedEqual("Espolòn", "Espolon"));
+});
+
 test("normalizedEqual: whitespace, units, trailing period", () => {
   assert.ok(normalizedEqual("750 mL", " 750   ml "));
   assert.ok(normalizedEqual("Old Tom Distillery.", "old tom distillery"));

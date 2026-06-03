@@ -39,6 +39,14 @@ test("class/type: genuine mismatch is escalated, not hard-failed", () => {
   assert.equal(one(fields, { classType: "London Dry Gin" }).needsJudgment, true);
 });
 
+test("ambiguous fields (producer/country) mismatch -> warn (review), not fail", () => {
+  // Import label naming the foreign producer while the application claims the importer.
+  const r1 = one({ producerName: field("Kaiyo Trg Ltd") }, { producerName: "Park Street Imports" });
+  assert.equal(r1.status, "warn");
+  const r2 = one({ countryOfOrigin: field("Japan") }, { countryOfOrigin: "France" });
+  assert.equal(r2.status, "warn");
+});
+
 test("missing extracted value fails the match", () => {
   const fields = { brandName: field(null) };
   assert.equal(one(fields, { brandName: "Old Tom Distillery" }).status, "fail");

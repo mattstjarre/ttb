@@ -3,12 +3,12 @@
 import type { Application } from "../lib/types";
 
 const FIELDS: Array<{ key: keyof Application; label: string; placeholder: string }> = [
-  { key: "brandName", label: "Brand name", placeholder: "Old Tom Distillery" },
-  { key: "classType", label: "Class / type", placeholder: "Kentucky Straight Bourbon Whiskey" },
-  { key: "alcoholContent", label: "Alcohol content", placeholder: "45% Alc./Vol. (90 Proof)" },
-  { key: "netContents", label: "Net contents", placeholder: "750 mL" },
-  { key: "producerName", label: "Bottler / producer", placeholder: "Old Tom Distillery" },
-  { key: "countryOfOrigin", label: "Country of origin", placeholder: "USA (imports only)" },
+  { key: "brandName", label: "Brand name", placeholder: "e.g. Old Tom Distillery" },
+  { key: "classType", label: "Class / type", placeholder: "e.g. Kentucky Straight Bourbon Whiskey" },
+  { key: "alcoholContent", label: "Alcohol content", placeholder: "e.g. 45% Alc./Vol. (90 Proof)" },
+  { key: "netContents", label: "Net contents", placeholder: "e.g. 750 mL" },
+  { key: "producerName", label: "Bottler / producer", placeholder: "e.g. Old Tom Distillery" },
+  { key: "countryOfOrigin", label: "Country of origin", placeholder: "e.g. France (imports only)" },
 ];
 
 export default function ApplicationForm({

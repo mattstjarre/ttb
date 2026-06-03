@@ -17,7 +17,8 @@ await page.waitForTimeout(1500);
 await page.screenshot({ path: `${OUT}/app-pick.png`, fullPage: true });
 console.log("pick mode captured");
 
-await page.locator(".sample-card").first().click();
+const cardText = process.env.SHOT_CARD;
+await (cardText ? page.locator(".sample-card", { hasText: cardText }).first() : page.locator(".sample-card").first()).click();
 await page.waitForTimeout(2500);
 await page.screenshot({ path: `${OUT}/app-review.png`, fullPage: true });
 console.log("review mode captured");
