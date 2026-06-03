@@ -17,6 +17,7 @@
     "deploy:frontend": "node scripts/deploy-frontend.mjs",
     "deploy": "npm run deploy:infra && npm run deploy:frontend",
     "dev": "cd frontend && npm run dev",
+    "seed:tool": "node scripts/seed-tool.cjs",
     "smoke": "node eval/smoke.js",
     "eval": "node eval/run.js",
     "eval:fetch-cola": "node eval/fetch-cola-samples.js",

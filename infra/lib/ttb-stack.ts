@@ -37,9 +37,11 @@ export class TtbStack extends cdk.Stack {
     const domainName = this.node.tryGetContext("domainName") as string | undefined; // "stjarre.com"
     const subdomain = (this.node.tryGetContext("subdomain") as string) || "ttb";
     const certificateArn = this.node.tryGetContext("certificateArn") as string | undefined;
-    // Shared platform table backing auth sessions + guest token caps. Present =>
-    // AUTH_MODE=platform; absent => AUTH_MODE=open (no login, for local/standalone).
+    // Shared platform tables backing auth. `mainTableName` (user profiles, tools,
+    // guest codes) present => AUTH_MODE=platform; absent => open. `sessionsTableName`
+    // (bearer-token sessions) is required for platform login/redemption.
     const mainTableName = this.node.tryGetContext("mainTableName") as string | undefined;
+    const sessionsTableName = this.node.tryGetContext("sessionsTableName") as string | undefined;
 
     const useDomain = Boolean(domainName && certificateArn);
     const siteDomain = useDomain ? `${subdomain}.${domainName}` : undefined;
@@ -118,6 +120,9 @@ export class TtbStack extends cdk.Stack {
       AUTH_MODE: authMode,
       ALLOWED_ORIGINS: allowedOrigins.join(","),
       ...(mainTableName ? { MAIN_TABLE: mainTableName } : {}),
+      ...(sessionsTableName ? { SESSIONS_TABLE: sessionsTableName } : {}),
+      // Non-guest users are authorized if they hold a tool whose URL host matches.
+      ...(siteDomain ? { TTB_TOOL_HOST: siteDomain } : {}),
     };
 
     // Sync path — single label, must return in ~5s.
@@ -150,11 +155,16 @@ export class TtbStack extends cdk.Stack {
       uploadsBucket.grantReadWrite(fn);
       batchQueue.grantSendMessages(fn);
     }
-    // Shared platform table (auth sessions + guest token caps) — only when provided.
+    // Shared platform tables (auth sessions + guest token caps) — only when provided.
     if (mainTableName) {
       const mainTable = dynamodb.Table.fromTableName(this, "MainTable", mainTableName);
       mainTable.grantReadWriteData(apiLambda);
       mainTable.grantReadWriteData(batchWorker);
+    }
+    if (sessionsTableName) {
+      const sessionsTable = dynamodb.Table.fromTableName(this, "SessionsTable", sessionsTableName);
+      sessionsTable.grantReadWriteData(apiLambda);
+      sessionsTable.grantReadWriteData(batchWorker);
     }
 
     // ---- API Gateway ----
@@ -173,6 +183,7 @@ export class TtbStack extends cdk.Stack {
 
     const integ = new apigateway.LambdaIntegration(apiLambda);
     api.root.addResource("config").addMethod("GET", integ); // client bootstrap (authMode, etc.)
+    api.root.addResource("auth").addResource("redeem-guest").addMethod("POST", integ); // guest code -> session
     api.root.addResource("verify").addMethod("POST", integ); // single label, synchronous
     const batch = api.root.addResource("batch");
     batch.addMethod("POST", integ); // create a batch -> presigned upload URLs

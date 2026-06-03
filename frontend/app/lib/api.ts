@@ -50,4 +50,22 @@ export function setGuestToken(token: string) {
   if (typeof window !== "undefined") window.localStorage.setItem("ttb_token", token);
 }
 
+export function hasToken(): boolean {
+  return typeof window !== "undefined" && !!window.localStorage.getItem("ttb_token");
+}
+
+// Exchange a guest access code for a session token (the guest "login").
+export async function redeemGuest(code: string): Promise<{ token: string; user: { name: string } }> {
+  if (!API) throw new Error("API URL is not configured.");
+  const res = await fetch(`${API}/auth/redeem-guest`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+  if (!res.ok) await asError(res);
+  const data = await res.json();
+  setGuestToken(data.token);
+  return data;
+}
+
 export const apiConfigured = Boolean(API);

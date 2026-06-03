@@ -95,12 +95,15 @@ platform auth pattern.
 npm run deploy:infra
 npm run deploy:frontend
 
-# Platform deploy (this project): ttb.stjarre.com on the *.stjarre.com cert.
-# (Omit -c mainTableName to stay in open mode for evaluation.)
+# Platform deploy (this project): ttb.stjarre.com on the *.stjarre.com cert,
+# gated by the shared stjarre auth (magic-link/Google + guest token caps).
+# Omit -c mainTableName/-c sessionsTableName to stay in open mode for evaluation.
 cd infra && npx cdk deploy --require-approval never --outputs-file cdk-outputs.json \
   -c domainName=stjarre.com -c subdomain=ttb \
-  -c certificateArn=arn:aws:acm:us-east-1:<account>:certificate/<id>
+  -c certificateArn=arn:aws:acm:us-east-1:<account>:certificate/<id> \
+  -c mainTableName=dashboard-main -c sessionsTableName=dashboard-sessions
 cd .. && npm run deploy:frontend
+npm run seed:tool   # register the "Label Verification" tool (one-time)
 ```
 
 `deploy:frontend` reads `infra/cdk-outputs.json`, builds the SPA against the deployed API,

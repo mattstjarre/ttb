@@ -10,7 +10,7 @@
 
 const crypto = require("crypto");
 const { verify } = require("./lib/verify");
-const { getAuthContext, loadGuestCode, capExhausted, recordGuestUsage } = require("./shared/auth");
+const { getAuthContext, loadGuestCode, capExhausted, recordGuestUsage, redeemGuest } = require("./shared/auth");
 const { createBatch, getBatch } = require("./lib/store");
 
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "").split(",").filter(Boolean);
@@ -41,6 +41,14 @@ exports.handler = async (event) => {
   try {
     if (resource === "/config" && method === "GET") {
       return respond(200, { service: "ttb-label-verification", authMode: AUTH_MODE, status: "ok" }, origin);
+    }
+
+    // Guest redemption is unauthenticated — it IS the login step.
+    if (resource === "/auth/redeem-guest" && method === "POST") {
+      const { code } = JSON.parse(event.body || "{}");
+      const sourceIp = event.requestContext?.identity?.sourceIp || "unknown";
+      const result = await redeemGuest(code, sourceIp);
+      return respond(result.status, result.body, origin);
     }
 
     const auth = await getAuthContext(event);
