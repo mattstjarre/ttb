@@ -9,7 +9,7 @@
 //   GET  /batch/{id}          -> poll batch progress + results
 
 const crypto = require("crypto");
-const { verify } = require("./lib/verify");
+const { verifyApplication } = require("./lib/verify");
 const { getAuthContext, loadGuestCode, capExhausted, recordGuestUsage, redeemGuest } = require("./shared/auth");
 const { writeEvent } = require("./shared/audit");
 const { createBatch, getBatch } = require("./lib/store");
@@ -81,8 +81,17 @@ exports.handler = async (event) => {
 
 async function handleVerify(event, origin, auth) {
   const body = JSON.parse(event.body || "{}");
-  const { imageBase64, mimeType = "image/png", application = null, escalate = true } = body;
-  if (!imageBase64) return respond(400, { error: "imageBase64 is required" }, origin);
+  const { imageBase64, mimeType = "image/png", images, application = null, escalate = true } = body;
+
+  // Accept an application's images (front/back/neck) or a single legacy image.
+  let imageList;
+  if (Array.isArray(images) && images.length) {
+    imageList = images.slice(0, 5).map((im) => ({ bytes: Buffer.from(im.base64, "base64"), mimeType: im.mimeType || "image/png" }));
+  } else if (imageBase64) {
+    imageList = [{ bytes: Buffer.from(imageBase64, "base64"), mimeType }];
+  } else {
+    return respond(400, { error: "Provide images[] or imageBase64" }, origin);
+  }
 
   // Guest token-cap pre-check.
   let guestCode = auth.guestCode || null;
@@ -92,8 +101,7 @@ async function handleVerify(event, origin, auth) {
     if (capExhausted(codeRow)) return respond(403, { error: "Guest token cap reached" }, origin);
   }
 
-  const imageBytes = Buffer.from(imageBase64, "base64");
-  const result = await verify(imageBytes, mimeType, application, { escalate });
+  const result = await verifyApplication(imageList, application, { escalate });
 
   // Bill the guest cap after a successful run.
   const t = totalTokens(result);

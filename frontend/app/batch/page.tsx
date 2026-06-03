@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { prepareImage } from "../lib/image";
-import { verifyLabel } from "../lib/api";
+import { verifyApplication } from "../lib/api";
 import { StatusBadge } from "../components/Results";
 import Gate from "../components/Gate";
 import type { PreparedImage, Status, VerifyResult } from "../lib/types";
@@ -58,7 +58,7 @@ export default function BatchPage() {
           patch(item.id, { state: "reading" });
           const img: PreparedImage = await prepareImage(file);
           patch(item.id, { state: "verifying", previewUrl: img.previewUrl });
-          const result = await verifyLabel(img.base64, img.mimeType, null);
+          const result = await verifyApplication([{ base64: img.base64, mimeType: img.mimeType }], null);
           patch(item.id, { state: "done", result });
         } catch (e) {
           patch(item.id, { state: "error", error: e instanceof Error ? e.message : "Failed" });

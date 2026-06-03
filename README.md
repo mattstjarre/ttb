@@ -16,7 +16,8 @@ A reviewer **pulls up an application** — its label artwork plus the values the
 claimed (pick one of the bundled sample applications, or upload a label of your own). The app:
 
 1. **Extracts** the label's fields with a vision model (brand, class/type, alcohol content,
-   net contents, bottler name/address, country of origin, government warning).
+   net contents, bottler name/address, country of origin, government warning) — across **all** of
+   the application's images (front/back/neck), merging them so a warning on the back is found.
 2. **Verifies** along two independent dimensions:
    - **Match** — do the label's values match what was claimed in the application?
    - **Regulatory** — does the label satisfy TTB rules (the Government Health Warning is

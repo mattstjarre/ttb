@@ -84,6 +84,11 @@ export default function Results({ result }: { result: VerifyResult }) {
     | { text?: string }
     | undefined;
   const quality = result.imageQuality;
+  const imageCount = result.imageCount || 1;
+  const warnSrc =
+    imageCount > 1 && result.fieldSources?.governmentWarning != null
+      ? ` (found on image ${result.fieldSources.governmentWarning + 1})`
+      : "";
 
   return (
     <div>
@@ -109,6 +114,7 @@ export default function Results({ result }: { result: VerifyResult }) {
         <div className="result-group">
           <div className="group-head">
             <h3>Government warning, as read</h3>
+            {warnSrc && <span className="desc">{warnSrc.trim()}</span>}
           </div>
           <div className="warning-quote">{warning.text}</div>
         </div>
@@ -118,6 +124,7 @@ export default function Results({ result }: { result: VerifyResult }) {
         <span>Read in <b>{(result.latencyMs / 1000).toFixed(1)}s</b></span>
         <span>Model cost <b>${result.usage.totalCostUsd.toFixed(4)}</b></span>
         <span>Extractor <b>{shortModel(result.usage.extract.model)}</b></span>
+        {imageCount > 1 && <span>Across <b>{imageCount}</b> images</span>}
         {result.escalations?.length > 0 && <span>Escalations <b>{result.escalations.length}</b></span>}
       </div>
     </div>

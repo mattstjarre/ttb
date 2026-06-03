@@ -18,6 +18,8 @@ export interface VerifyResult {
   unreadable?: boolean;
   message?: string;
   beverageType: string | null;
+  imageCount?: number;
+  fieldSources?: Record<string, number>;
   imageQuality: { legible: boolean; issues: string[] };
   fields: FieldResult[];
   dimensions: { match: FieldResult[]; regulatory: FieldResult[] };

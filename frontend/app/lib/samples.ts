@@ -4,7 +4,7 @@ export interface SampleApplication {
   name: string;
   beverageType: "distilled_spirits" | "wine" | "beer";
   application: Record<string, string>;
-  image: string;
+  images: string[];
   note: string;
 }
 
@@ -21,8 +21,11 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
       "netContents": "750 mL",
       "producerName": "Old Tom Distillery"
     },
-    "image": "/samples/old-tom.png",
-    "note": "Distilled spirits — everything matches."
+    "images": [
+      "/samples/old-tom-0.png",
+      "/samples/old-tom-1.png"
+    ],
+    "note": "Two-image application — the government warning is on the back label."
   },
   {
     "id": "stones-throw",
@@ -36,7 +39,9 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
       "netContents": "750 mL",
       "producerName": "Stone's Throw Distillers"
     },
-    "image": "/samples/stones-throw.png",
+    "images": [
+      "/samples/stones-throw-0.png"
+    ],
     "note": "Brand is ALL CAPS on the label, title case on the application — should still match."
   },
   {
@@ -51,8 +56,11 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
       "netContents": "750 mL",
       "producerName": "Ridgeline Cellars"
     },
-    "image": "/samples/ridgeline-cab.png",
-    "note": "Wine — all required elements present."
+    "images": [
+      "/samples/ridgeline-cab-0.png",
+      "/samples/ridgeline-cab-1.png"
+    ],
+    "note": "Two-image wine application — front label plus a separate back with the warning."
   },
   {
     "id": "north-peak-ipa",
@@ -66,7 +74,9 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
       "netContents": "12 FL OZ",
       "producerName": "North Peak Brewing Co."
     },
-    "image": "/samples/north-peak-ipa.png",
+    "images": [
+      "/samples/north-peak-ipa-0.png"
+    ],
     "note": "Malt beverage — all elements present."
   },
   {
@@ -81,7 +91,9 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
       "netContents": "1 L",
       "producerName": "Eagle Ridge Spirits"
     },
-    "image": "/samples/eagle-ridge-abv.png",
+    "images": [
+      "/samples/eagle-ridge-abv-0.png"
+    ],
     "note": "Application claims 40% ABV but the label prints 45% — mismatch."
   },
   {
@@ -96,7 +108,9 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
       "netContents": "750 mL",
       "producerName": "Silver Fox Distillery"
     },
-    "image": "/samples/silver-fox-warning.png",
+    "images": [
+      "/samples/silver-fox-warning-0.png"
+    ],
     "note": "Government warning is title case, not all caps — non-compliant."
   }
 ];

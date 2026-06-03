@@ -1,8 +1,9 @@
 "use strict";
 
-// Orchestrator: extract -> compare (match + regulatory) -> escalate ambiguous
-// mismatches -> assemble the per-field result. This is the single entry point
-// shared by the sync API handler and the batch worker.
+// Orchestrator: extract every image of an application -> merge fields across
+// them (a value found on ANY label image counts — e.g. the warning on the back)
+// -> compare (match + regulatory) -> escalate ambiguous mismatches -> assemble.
+// Shared by the sync API handler and the batch worker.
 
 const { extract } = require("./extract");
 const { compareMatch, compareRegulatory, applyConfidence } = require("./compare");
@@ -15,15 +16,16 @@ function rollup(fields) {
 }
 
 const CORE_FIELDS = ["brandName", "classType", "alcoholContent", "netContents", "producerName"];
+const SCALAR_FIELDS = [...CORE_FIELDS, "producerAddress", "countryOfOrigin"];
 
-// A friendly result when the image can't be read (extraction failed, or the
-// model itself reports it couldn't make out the label) — instead of a 500.
 function unreadableResult(started, model, message, extraction) {
   return {
     overall: "unreadable",
     unreadable: true,
     message,
     beverageType: null,
+    imageCount: 0,
+    fieldSources: {},
     imageQuality: extraction?.fields?.imageQuality || { legible: false, issues: ["unreadable"] },
     fields: [],
     dimensions: { match: [], regulatory: [] },
@@ -38,51 +40,96 @@ function unreadableResult(started, model, message, extraction) {
   };
 }
 
+// Combine per-image extractions into one set of fields. For each field, keep the
+// highest-confidence non-null reading; the warning is taken from whichever image
+// actually shows it. Records which image each field came from (`sources`).
+function mergeFields(fieldsList) {
+  const merged = {};
+  const sources = {};
+
+  for (const key of SCALAR_FIELDS) {
+    let best = null, bestConf = -1, bestIdx = -1;
+    fieldsList.forEach((f, idx) => {
+      const c = f?.[key];
+      const conf = typeof c?.confidence === "number" ? c.confidence : 0.5;
+      if (c && c.value != null && conf > bestConf) {
+        best = c;
+        bestConf = conf;
+        bestIdx = idx;
+      }
+    });
+    merged[key] = best || { value: null, confidence: 0 };
+    if (bestIdx >= 0) sources[key] = bestIdx;
+  }
+
+  // Government warning: prefer an image where it is present, highest confidence.
+  let w = null, wConf = -1, wIdx = -1;
+  fieldsList.forEach((f, idx) => {
+    const g = f?.governmentWarning;
+    const conf = typeof g?.confidence === "number" ? g.confidence : 0.5;
+    if (g && g.present && conf > wConf) {
+      w = g;
+      wConf = conf;
+      wIdx = idx;
+    }
+  });
+  merged.governmentWarning = w || fieldsList.map((f) => f?.governmentWarning).find(Boolean) || { present: false };
+  if (wIdx >= 0) sources.governmentWarning = wIdx;
+
+  merged.beverageTypeGuess = fieldsList.map((f) => f?.beverageTypeGuess).find((b) => b && b !== "unknown") || "unknown";
+
+  const quals = fieldsList.map((f) => f?.imageQuality).filter(Boolean);
+  merged.imageQuality = {
+    legible: quals.length ? quals.some((q) => q.legible !== false) : true,
+    issues: [...new Set(quals.flatMap((q) => q.issues || []))],
+  };
+
+  return { merged, sources };
+}
+
 /**
- * Verify a single label.
- * @param {Buffer|Uint8Array} imageBytes
- * @param {string} mimeType
+ * Verify an application from one or more label images.
+ * @param {Array<{bytes:Buffer|Uint8Array, mimeType:string}>} images
  * @param {object} [application] expected values; omit for regulatory-only
- * @param {object} [opts] { escalate: boolean }
+ * @param {object} [opts] { escalate?: boolean, extractModel?: string }
  */
-async function verify(imageBytes, mimeType, application = null, opts = {}) {
+async function verifyApplication(images, application = null, opts = {}) {
   const escalateEnabled = opts.escalate !== false;
   const started = Date.now();
 
-  let extraction;
-  try {
-    extraction = await extract(imageBytes, mimeType, opts.extractModel);
-  } catch {
-    // Extraction returned nothing parseable — almost always an unreadable image.
+  // Extract all images in parallel — keeps latency ~single-image even for 2–3 labels.
+  const extractions = await Promise.all(
+    images.map(async (im) => {
+      try {
+        return await extract(im.bytes, im.mimeType, opts.extractModel);
+      } catch {
+        return null;
+      }
+    })
+  );
+  const ok = extractions.filter(Boolean);
+  if (!ok.length) {
     return unreadableResult(
       started,
       opts.extractModel,
       "We couldn't read this label. Please upload a clearer image — good lighting, straight-on, with the whole label in frame."
     );
   }
-  const fields = extraction.fields;
 
-  // The model itself flags the image as illegible and read essentially nothing.
+  const { merged: fields, sources } = mergeFields(ok.map((e) => e.fields));
+
   const readCount = CORE_FIELDS.filter((k) => fields?.[k]?.value).length;
   if (fields?.imageQuality?.legible === false && readCount === 0) {
-    return unreadableResult(
-      started,
-      extraction.model,
-      "We couldn't read this label clearly. Please upload a sharper, well-lit image.",
-      extraction
-    );
+    return unreadableResult(started, ok[0].model, "We couldn't read this label clearly. Please upload a sharper, well-lit image.", ok[0]);
   }
 
   const beverageType =
     application?.beverageType ||
-    (fields.beverageTypeGuess && fields.beverageTypeGuess !== "unknown"
-      ? fields.beverageTypeGuess
-      : "distilled_spirits");
+    (fields.beverageTypeGuess && fields.beverageTypeGuess !== "unknown" ? fields.beverageTypeGuess : "distilled_spirits");
 
   let matchResults = compareMatch(fields, application);
   const regulatoryResults = compareRegulatory(fields, beverageType);
 
-  // Escalate only the few mismatches that look plausibly equivalent.
   const escalations = [];
   if (escalateEnabled) {
     for (let i = 0; i < matchResults.length; i++) {
@@ -91,48 +138,53 @@ async function verify(imageBytes, mimeType, application = null, opts = {}) {
       try {
         const verdict = await judgeEquivalence(r.label, r.extracted, r.expected);
         escalations.push({ field: r.field, ...verdict });
-        // Honor the "obviously the same thing" judgment (Dave's point): a
-        // confirmed-equivalent value is a pass, not a flag — just annotated.
         matchResults[i] = verdict.equivalent
           ? { ...r, status: "pass", reason: `Equivalent to "${r.expected}": ${verdict.reason}`, judged: true }
           : { ...r, status: "fail", reason: `Mismatch confirmed: ${verdict.reason}`, judged: true };
         delete matchResults[i].needsJudgment;
-      } catch (err) {
-        // If the judge call fails, keep the conservative "fail" from compare.
+      } catch {
         matchResults[i] = { ...r, reason: `${r.reason} (judgment unavailable)`, judged: false };
       }
     }
   }
 
   matchResults = matchResults.map(applyConfidence);
-
   const allFields = [...matchResults, ...regulatoryResults];
 
-  // Cost / usage across extraction + any escalations.
+  const extractCost = ok.reduce((s, e) => s + (e.costUsd || 0), 0);
+  const extractTokens = ok.reduce(
+    (a, e) => ({ inputTokens: a.inputTokens + (e.usage?.inputTokens || 0), outputTokens: a.outputTokens + (e.usage?.outputTokens || 0) }),
+    { inputTokens: 0, outputTokens: 0 }
+  );
   const escalationCost = escalations.reduce((s, e) => s + (e.costUsd || 0), 0);
   const escalationTokens = escalations.reduce(
     (s, e) => ({ inputTokens: s.inputTokens + (e.usage?.inputTokens || 0), outputTokens: s.outputTokens + (e.usage?.outputTokens || 0) }),
     { inputTokens: 0, outputTokens: 0 }
   );
+  const model = ok[0].model;
 
   return {
     overall: rollup(allFields),
     beverageType,
+    imageCount: images.length,
+    fieldSources: sources,
     imageQuality: fields.imageQuality || { legible: true, issues: [] },
     fields: allFields,
-    dimensions: {
-      match: matchResults,
-      regulatory: regulatoryResults,
-    },
-    extraction: { fields, model: extraction.model },
+    dimensions: { match: matchResults, regulatory: regulatoryResults },
+    extraction: { fields, model },
     escalations,
     usage: {
-      extract: { model: extraction.model, ...extraction.usage, costUsd: extraction.costUsd },
+      extract: { model, ...extractTokens, costUsd: extractCost },
       escalation: { tokens: escalationTokens, costUsd: escalationCost },
-      totalCostUsd: extraction.costUsd + escalationCost,
+      totalCostUsd: extractCost + escalationCost,
     },
     latencyMs: Date.now() - started,
   };
 }
 
-module.exports = { verify, rollup };
+// Single-image convenience wrapper (used by smoke/eval and the batch worker).
+async function verify(imageBytes, mimeType, application = null, opts = {}) {
+  return verifyApplication([{ bytes: imageBytes, mimeType }], application, opts);
+}
+
+module.exports = { verify, verifyApplication, mergeFields, rollup };

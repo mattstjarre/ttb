@@ -154,6 +154,14 @@ main { min-height: 60vh; padding: 36px 0 64px; }
   position: absolute; top: 10px; right: 10px; background: rgba(27,27,27,0.82); color: #fff;
   border: 0; padding: 7px 12px; border-radius: var(--radius); font-weight: 700; font-size: 0.82rem; cursor: pointer;
 }
+.preview-set { display: flex; gap: 10px; flex-wrap: wrap; }
+.preview-set .preview { flex: 1 1 45%; min-width: 0; position: relative; }
+.preview-set .preview img { max-height: 300px; }
+.img-tag {
+  position: absolute; top: 8px; left: 8px; background: rgba(22, 46, 81, 0.85); color: #fff;
+  font-size: 0.72rem; font-weight: 800; width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center;
+}
 
 /* ---------- Form ---------- */
 .field { margin-bottom: 14px; }

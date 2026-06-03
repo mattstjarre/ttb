@@ -1,18 +1,22 @@
-// Render the sample applications' label artwork to PNGs the frontend serves,
-// and code-gen the frontend manifest. Run after editing samples-data.mjs:
-//   node scripts/gen-samples.mjs
+// Render each sample application's label artwork (one or more images) to PNGs the
+// frontend serves, and code-gen the frontend manifest. Run after editing
+// samples-data.mjs:  node scripts/gen-samples.mjs
 import sharp from "sharp";
 import fs from "node:fs";
 import { SAMPLES } from "./samples-data.mjs";
 
 const IMG_DIR = "frontend/public/samples";
 const MANIFEST = "frontend/app/lib/samples.ts";
+
+fs.rmSync(IMG_DIR, { recursive: true, force: true });
 fs.mkdirSync(IMG_DIR, { recursive: true });
 
 for (const s of SAMPLES) {
-  const png = await sharp(Buffer.from(s.svg)).png().toBuffer();
-  fs.writeFileSync(`${IMG_DIR}/${s.id}.png`, png);
-  console.log("rendered", `${IMG_DIR}/${s.id}.png`);
+  for (let i = 0; i < s.svgs.length; i++) {
+    const png = await sharp(Buffer.from(s.svgs[i])).png().toBuffer();
+    fs.writeFileSync(`${IMG_DIR}/${s.id}-${i}.png`, png);
+    console.log("rendered", `${IMG_DIR}/${s.id}-${i}.png`);
+  }
 }
 
 const manifest = SAMPLES.map((s) => ({
@@ -20,7 +24,7 @@ const manifest = SAMPLES.map((s) => ({
   name: s.name,
   beverageType: s.beverageType,
   application: s.application,
-  image: `/samples/${s.id}.png`,
+  images: s.svgs.map((_, i) => `/samples/${s.id}-${i}.png`),
   note: s.note,
 }));
 
@@ -30,7 +34,7 @@ export interface SampleApplication {
   name: string;
   beverageType: "distilled_spirits" | "wine" | "beer";
   application: Record<string, string>;
-  image: string;
+  images: string[];
   note: string;
 }
 

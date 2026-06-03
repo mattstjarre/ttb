@@ -1,26 +1,38 @@
-// Single source of truth for the demo "applications" — each is a label image
-// (artwork) paired with the values the applicant claimed on the application,
-// mirroring how a real COLA application arrives (form data + artwork together).
-// Consumed by gen-samples.mjs (renders PNGs + the frontend manifest) and
-// test-samples.mjs (verifies expected verdicts).
+// Single source of truth for the demo "applications". Each is one or more label
+// images (front/back/neck artwork) paired with the values the applicant claimed
+// on the application — mirroring how a real COLA application arrives (form data
+// + artwork together). Consumed by gen-samples.mjs and test-samples.mjs.
 
 import labelsCjs from "../eval/labels.js";
 const { labelSvg, WARNING_BODY } = labelsCjs;
 
 const GOOD = { heading: "GOVERNMENT WARNING:", body: WARNING_BODY, bold: true };
 
+// Single front label that carries everything including the warning.
+function single(o) {
+  return [labelSvg({ ...o, warning: o.warning ?? GOOD })];
+}
+// Two-image application: front (brand/class/ABV/net, NO warning) + back
+// (producer + the government warning). Verifying the front alone would flag the
+// warning missing; merging across both images is what makes it pass.
+function frontBack(o) {
+  return [
+    labelSvg({ brand: o.brand, classType: o.classType, alc: o.alc, net: o.net, producer: "", warning: null }),
+    labelSvg({ brand: "", classType: "", alc: null, net: "", producer: o.producer, warning: GOOD }),
+  ];
+}
+
 export const SAMPLES = [
   {
     id: "old-tom",
     name: "Old Tom Distillery — Bourbon",
     beverageType: "distilled_spirits",
-    svg: labelSvg({
+    svgs: frontBack({
       brand: "OLD TOM DISTILLERY",
       classType: "Kentucky Straight Bourbon Whiskey",
       alc: "45% Alc./Vol. (90 Proof)",
       net: "750 mL",
       producer: "Distilled & Bottled by Old Tom Distillery, Bardstown, KY",
-      warning: GOOD,
     }),
     application: {
       beverageType: "distilled_spirits",
@@ -31,19 +43,18 @@ export const SAMPLES = [
       producerName: "Old Tom Distillery",
     },
     expect: "pass",
-    note: "Distilled spirits — everything matches.",
+    note: "Two-image application — the government warning is on the back label.",
   },
   {
     id: "stones-throw",
     name: "Stone's Throw — Gin",
     beverageType: "distilled_spirits",
-    svg: labelSvg({
+    svgs: single({
       brand: "STONE'S THROW",
       classType: "London Dry Gin",
       alc: "47% Alc./Vol. (94 Proof)",
       net: "750 mL",
       producer: "Bottled by Stone's Throw Distillers, Portland, OR",
-      warning: GOOD,
     }),
     application: {
       beverageType: "distilled_spirits",
@@ -60,13 +71,12 @@ export const SAMPLES = [
     id: "ridgeline-cab",
     name: "Ridgeline Reserve — Cabernet",
     beverageType: "wine",
-    svg: labelSvg({
+    svgs: frontBack({
       brand: "RIDGELINE RESERVE",
       classType: "Napa Valley Cabernet Sauvignon",
       alc: "13.5% Alc./Vol.",
       net: "750 mL",
       producer: "Produced & Bottled by Ridgeline Cellars, Napa, CA",
-      warning: GOOD,
     }),
     application: {
       beverageType: "wine",
@@ -77,19 +87,18 @@ export const SAMPLES = [
       producerName: "Ridgeline Cellars",
     },
     expect: "pass",
-    note: "Wine — all required elements present.",
+    note: "Two-image wine application — front label plus a separate back with the warning.",
   },
   {
     id: "north-peak-ipa",
     name: "North Peak — IPA",
     beverageType: "beer",
-    svg: labelSvg({
+    svgs: single({
       brand: "NORTH PEAK",
       classType: "India Pale Ale",
       alc: "6.8% Alc./Vol.",
       net: "12 FL OZ",
       producer: "Brewed & Bottled by North Peak Brewing Co., Traverse City, MI",
-      warning: GOOD,
     }),
     application: {
       beverageType: "beer",
@@ -106,13 +115,12 @@ export const SAMPLES = [
     id: "eagle-ridge-abv",
     name: "Eagle Ridge — Vodka",
     beverageType: "distilled_spirits",
-    svg: labelSvg({
+    svgs: single({
       brand: "EAGLE RIDGE",
       classType: "Premium Vodka",
       alc: "45% Alc./Vol. (90 Proof)",
       net: "1 L",
       producer: "Distilled by Eagle Ridge Spirits, Austin, TX",
-      warning: GOOD,
     }),
     application: {
       beverageType: "distilled_spirits",
@@ -129,7 +137,7 @@ export const SAMPLES = [
     id: "silver-fox-warning",
     name: "Silver Fox — Rye",
     beverageType: "distilled_spirits",
-    svg: labelSvg({
+    svgs: single({
       brand: "SILVER FOX",
       classType: "Straight Rye Whiskey",
       alc: "50% Alc./Vol. (100 Proof)",

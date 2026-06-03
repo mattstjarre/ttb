@@ -49,9 +49,8 @@ async function asError(res: Response): Promise<never> {
   throw new Error(detail);
 }
 
-export async function verifyLabel(
-  imageBase64: string,
-  mimeType: string,
+export async function verifyApplication(
+  images: Array<{ base64: string; mimeType: string }>,
   application: Application | null
 ): Promise<VerifyResult> {
   if (!API) throw new Error("API URL is not configured (NEXT_PUBLIC_API_URL).");
@@ -59,8 +58,7 @@ export async function verifyLabel(
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeader() },
     body: JSON.stringify({
-      imageBase64,
-      mimeType,
+      images: images.map((i) => ({ base64: i.base64, mimeType: i.mimeType })),
       application: application && Object.keys(application).length ? application : null,
     }),
   });

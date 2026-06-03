@@ -110,6 +110,11 @@ enabled).
   hand-keying values. Since there is no COLA feed to read from (out of scope), the samples stand in
   for that source. Batch is framed as **triage**: clean labels clear automatically, exceptions rise
   to the top. See [`requirements.md`](requirements.md) for the full derivation.
+- **Multi-image applications (front/back/neck).** An application can carry several label images. Each
+  is extracted in parallel and the fields are **merged** — a value found on *any* image counts — so a
+  Government Warning printed on the back label is found even though the front omits it. The result
+  notes which image each field came from. (Verifying the front alone would wrongly flag the warning
+  missing; the merge is what makes it correct.)
 - **Application data is optional.** With it: match + regulatory. Without it: regulatory-only — so a
   label can be checked even with nothing to match against.
 - Required-element sets vary by beverage type; ABV is treated as a hard requirement for spirits and

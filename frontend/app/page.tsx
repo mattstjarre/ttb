@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import ApplicationForm from "./components/ApplicationForm";
 import Results from "./components/Results";
 import Gate from "./components/Gate";
-import { verifyLabel } from "./lib/api";
+import { verifyApplication } from "./lib/api";
 import { prepareImage } from "./lib/image";
 import { SAMPLE_APPLICATIONS, SampleApplication } from "./lib/samples";
 import type { Application, PreparedImage, VerifyResult } from "./lib/types";
@@ -16,7 +16,7 @@ const BEV_LABEL: Record<string, string> = {
 };
 
 export default function Home() {
-  const [image, setImage] = useState<PreparedImage | null>(null);
+  const [images, setImages] = useState<PreparedImage[]>([]);
   const [application, setApplication] = useState<Application>({});
   const [sourceName, setSourceName] = useState("");
   const [result, setResult] = useState<VerifyResult | null>(null);
@@ -30,10 +30,14 @@ export default function Home() {
     setError("");
     setResult(null);
     try {
-      const res = await fetch(s.image);
-      const blob = await res.blob();
-      const img = await prepareImage(new File([blob], `${s.id}.png`, { type: "image/png" }));
-      setImage(img);
+      const prepared = await Promise.all(
+        s.images.map(async (src, i) => {
+          const res = await fetch(src);
+          const blob = await res.blob();
+          return prepareImage(new File([blob], `${s.id}-${i}.png`, { type: "image/png" }));
+        })
+      );
+      setImages(prepared);
       setApplication(s.application as Application);
       setSourceName(s.name);
     } catch {
@@ -43,25 +47,25 @@ export default function Home() {
     }
   }
 
-  async function uploadOwn(file?: File) {
-    if (!file) return;
+  async function uploadOwn(files: FileList | null) {
+    if (!files?.length) return;
     setBusy(true);
     setError("");
     setResult(null);
     try {
-      const img = await prepareImage(file);
-      setImage(img);
+      const prepared = await Promise.all(Array.from(files).slice(0, 5).map((f) => prepareImage(f)));
+      setImages(prepared);
       setApplication({ beverageType: "distilled_spirits" });
-      setSourceName("Uploaded label");
+      setSourceName(prepared.length > 1 ? `${prepared.length} uploaded labels` : "Uploaded label");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not read that file.");
+      setError(e instanceof Error ? e.message : "Could not read those files.");
     } finally {
       setBusy(false);
     }
   }
 
   function reset() {
-    setImage(null);
+    setImages([]);
     setApplication({});
     setResult(null);
     setError("");
@@ -79,13 +83,16 @@ export default function Home() {
   }
 
   async function onVerify() {
-    if (!image) return;
+    if (!images.length) return;
     setLoading(true);
     setError("");
     setResult(null);
     try {
       const app = cleanApplication(application);
-      const res = await verifyLabel(image.base64, image.mimeType, Object.keys(app).length ? app : null);
+      const res = await verifyApplication(
+        images.map((i) => ({ base64: i.base64, mimeType: i.mimeType })),
+        Object.keys(app).length ? app : null
+      );
       setResult(res);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Verification failed.");
@@ -100,26 +107,29 @@ export default function Home() {
         <div className="page-intro">
           <h1>Review a label application</h1>
           <p>
-            Pull up an application — its label artwork and the values the applicant claimed — and
-            confirm they agree and meet TTB labeling requirements.
+            Pull up an application — its label artwork (front, back, neck) and the values the
+            applicant claimed — and confirm they agree and meet TTB labeling requirements.
           </p>
         </div>
 
-        {!image ? (
+        {images.length === 0 ? (
           <div className="card">
             <div className="card-step">
               <span className="step-num">1</span>
               <h2>Pull up an application</h2>
             </div>
-            <p className="hint">Pick one of the sample applications, or upload your own label.</p>
+            <p className="hint">Pick one of the sample applications, or upload your own label(s).</p>
 
             <div className="sample-grid">
               {SAMPLE_APPLICATIONS.map((s) => (
                 <button key={s.id} className="sample-card" onClick={() => pickSample(s)} disabled={busy} type="button">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={s.image} alt="" />
+                  <img src={s.images[0]} alt="" />
                   <div className="s-meta">
-                    <span className="s-bev">{BEV_LABEL[s.beverageType]}</span>
+                    <span className="s-bev">
+                      {BEV_LABEL[s.beverageType]}
+                      {s.images.length > 1 ? ` · ${s.images.length} images` : ""}
+                    </span>
                     <div className="s-name">{s.name}</div>
                     <div className="s-note">{s.note}</div>
                   </div>
@@ -132,14 +142,15 @@ export default function Home() {
             </div>
 
             <button className="btn btn-outline btn-block" onClick={() => fileRef.current?.click()} disabled={busy} type="button">
-              {busy ? "Loading…" : "Upload your own label"}
+              {busy ? "Loading…" : "Upload your own label(s)"}
             </button>
             <input
               ref={fileRef}
               type="file"
               accept="image/*,application/pdf"
+              multiple
               hidden
-              onChange={(e) => uploadOwn(e.target.files?.[0])}
+              onChange={(e) => uploadOwn(e.target.files)}
             />
             {error && (
               <div className="error-box" style={{ marginTop: 16 }}>
@@ -165,9 +176,15 @@ export default function Home() {
                   <span className="step-num">2</span>
                   <h2>Application</h2>
                 </div>
-                <div className="preview">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={image.previewUrl} alt="Label artwork" />
+
+                <div className="preview-set">
+                  {images.map((img, i) => (
+                    <div className="preview" key={i}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={img.previewUrl} alt={`Label image ${i + 1}`} />
+                      {images.length > 1 && <span className="img-tag">{i + 1}</span>}
+                    </div>
+                  ))}
                 </div>
 
                 <div style={{ height: 18 }} />
@@ -194,7 +211,7 @@ export default function Home() {
                 {loading && (
                   <div className="loading">
                     <div className="spinner" aria-hidden />
-                    <div>Reading the label and checking requirements…</div>
+                    <div>Reading {images.length > 1 ? `${images.length} labels` : "the label"} and checking requirements…</div>
                   </div>
                 )}
                 {result && !loading && <Results result={result} />}
