@@ -1,17 +1,15 @@
 "use strict";
 
-// Synthetic label generator (SVG -> PNG via sharp). These owned, generated
-// labels seed the eval set. Each label ships with ground-truth so the harness
-// can score extraction accuracy. (The formal eval set + real public COLA
-// samples are expanded in step 5.)
+// Synthetic, owned label fixtures for the eval harness (SVG -> PNG via sharp).
+// Each carries ground-truth (what is actually printed) and an expected verdict,
+// so the harness can score both extraction accuracy and overall correctness.
+// Designed to exercise every branch: exact match, normalization, escalation,
+// and each regulatory failure mode — plus a glare/rotation robustness case.
 
-// Escape XML special characters in interpolated label text.
 function esc(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-// Wrap text into lines of ~maxChars, returned as <tspan> rows. (sharp's SVG
-// rasterizer does not support <foreignObject>, so we lay out text natively.)
 function wrapTspans(text, x, maxChars) {
   const words = String(text).split(/\s+/);
   const lines = [];
@@ -20,84 +18,157 @@ function wrapTspans(text, x, maxChars) {
     if ((line + " " + w).trim().length > maxChars) {
       if (line) lines.push(line);
       line = w;
-    } else {
-      line = (line + " " + w).trim();
-    }
+    } else line = (line + " " + w).trim();
   }
   if (line) lines.push(line);
-  return lines
-    .map((l, i) => `<tspan x="${x}" dy="${i === 0 ? 0 : 26}">${esc(l)}</tspan>`)
-    .join("");
+  return lines.map((l, i) => `<tspan x="${x}" dy="${i === 0 ? 0 : 26}">${esc(l)}</tspan>`).join("");
 }
 
-function labelSvg({ brand, classType, alc, net, producer, warningHeading, warningBold, warningBody }) {
-  const weight = warningBold ? "bold" : "normal";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1100" viewBox="0 0 800 1100">
-  <rect width="800" height="1100" fill="#f5f0e6"/>
-  <rect x="20" y="20" width="760" height="1060" fill="none" stroke="#2b2b2b" stroke-width="4"/>
-  <text x="400" y="180" text-anchor="middle" font-family="Georgia, serif" font-size="58" font-weight="bold" fill="#1a1a1a" letter-spacing="2">${esc(brand)}</text>
-  <line x1="180" y1="220" x2="620" y2="220" stroke="#1a1a1a" stroke-width="2"/>
-  <text x="400" y="300" text-anchor="middle" font-family="Georgia, serif" font-size="30" fill="#2b2b2b">${esc(classType)}</text>
-  <text x="400" y="470" text-anchor="middle" font-family="Georgia, serif" font-size="34" fill="#1a1a1a">${esc(alc)}</text>
-  <text x="400" y="540" text-anchor="middle" font-family="Georgia, serif" font-size="28" fill="#2b2b2b">${esc(net)}</text>
-  <text x="400" y="650" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#444">${esc(producer)}</text>
-  <text x="100" y="790" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#111">${esc(warningHeading)}</text>
-  <text x="100" y="828" font-family="Arial, sans-serif" font-size="19" fill="#111" font-weight="${weight}">${wrapTspans(warningBody, 100, 64)}</text>
-</svg>`;
-}
-
-// Standard statutory warning body (the heading is rendered separately so we can
-// vary its casing for the non-compliant fixture).
 const WARNING_BODY =
   "(1) According to the Surgeon General, women should not drink alcoholic beverages " +
   "during pregnancy because of the risk of birth defects. (2) Consumption of alcoholic " +
   "beverages impairs your ability to drive a car or operate machinery, and may cause health problems.";
 
+const REWORDED_BODY =
+  "(1) Per the Surgeon General, pregnant women should avoid alcohol due to the risk of " +
+  "birth defects. (2) Drinking alcoholic beverages impairs your ability to drive or operate " +
+  "machinery and may cause health problems.";
+
+// o: { brand, classType, alc, net, producer, warning|null, glare?, rotate? }
+function labelSvg(o) {
+  const weight = o.warning && o.warning.bold ? "bold" : "normal";
+  const rot = o.rotate || 0;
+  const warningEls = o.warning
+    ? `<text x="100" y="790" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#111">${esc(o.warning.heading)}</text>
+       <text x="100" y="828" font-family="Arial, sans-serif" font-size="19" fill="#111" font-weight="${weight}">${wrapTspans(o.warning.body, 100, 64)}</text>`
+    : "";
+  const glare = o.glare
+    ? `<defs><radialGradient id="glare" cx="34%" cy="28%" r="62%">
+         <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+         <stop offset="38%" stop-color="#ffffff" stop-opacity="0.3"/>
+         <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+       </radialGradient></defs>
+       <ellipse cx="300" cy="300" rx="400" ry="280" fill="url(#glare)"/>`
+    : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1100" viewBox="0 0 800 1100">
+  <rect width="800" height="1100" fill="#f5f0e6"/>
+  <g transform="rotate(${rot} 400 550)">
+    <rect x="20" y="20" width="760" height="1060" fill="none" stroke="#2b2b2b" stroke-width="4"/>
+    <text x="400" y="180" text-anchor="middle" font-family="Georgia, serif" font-size="56" font-weight="bold" fill="#1a1a1a" letter-spacing="2">${esc(o.brand)}</text>
+    <line x1="180" y1="220" x2="620" y2="220" stroke="#1a1a1a" stroke-width="2"/>
+    <text x="400" y="300" text-anchor="middle" font-family="Georgia, serif" font-size="29" fill="#2b2b2b">${esc(o.classType)}</text>
+    <text x="400" y="470" text-anchor="middle" font-family="Georgia, serif" font-size="33" fill="#1a1a1a">${esc(o.alc)}</text>
+    <text x="400" y="540" text-anchor="middle" font-family="Georgia, serif" font-size="27" fill="#2b2b2b">${esc(o.net)}</text>
+    <text x="400" y="650" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#444">${esc(o.producer)}</text>
+    ${warningEls}
+  </g>
+  ${glare}
+</svg>`;
+}
+
+const GOOD_WARNING = { heading: "GOVERNMENT WARNING:", body: WARNING_BODY, bold: true };
+const BASE = {
+  brand: "OLD TOM DISTILLERY",
+  classType: "Kentucky Straight Bourbon Whiskey",
+  alc: "45% Alc./Vol. (90 Proof)",
+  net: "750 mL",
+  producer: "Distilled & Bottled by Old Tom Distillery, Bardstown, Kentucky",
+  warning: GOOD_WARNING,
+};
+const BASE_GT = {
+  brandName: "OLD TOM DISTILLERY",
+  classType: "Kentucky Straight Bourbon Whiskey",
+  abv: 45,
+  netContents: "750 mL",
+  warningPresent: true,
+  warningHeadingAllCaps: true,
+};
+const BASE_APP = {
+  beverageType: "distilled_spirits",
+  brandName: "Old Tom Distillery",
+  classType: "Kentucky Straight Bourbon Whiskey",
+  alcoholContent: "45% Alc./Vol. (90 Proof)",
+  netContents: "750 mL",
+  producerName: "Old Tom Distillery",
+};
+
+function fixture(name, tests, svgOpts, groundTruth, application, expectOverall) {
+  return { name, tests, svg: labelSvg(svgOpts), groundTruth, application, expect: { overall: expectOverall } };
+}
+
 const FIXTURES = [
-  {
-    name: "old-tom-compliant",
-    expectCompliant: true,
-    svg: labelSvg({
-      brand: "OLD TOM DISTILLERY",
-      classType: "Kentucky Straight Bourbon Whiskey",
-      alc: "45% Alc./Vol. (90 Proof)",
-      net: "750 mL",
-      producer: "Distilled & Bottled by Old Tom Distillery, Bardstown, Kentucky",
-      warningHeading: "GOVERNMENT WARNING:",
-      warningBold: true,
-      warningBody: WARNING_BODY,
-    }),
-    application: {
-      beverageType: "distilled_spirits",
-      brandName: "Old Tom Distillery", // intentionally different case -> should still PASS
-      classType: "Kentucky Straight Bourbon Whiskey",
-      alcoholContent: "45% Alc./Vol. (90 Proof)",
-      netContents: "750 mL",
-      producerName: "Old Tom Distillery",
-    },
-  },
-  {
-    name: "title-case-warning",
-    expectCompliant: false,
-    svg: labelSvg({
-      brand: "OLD TOM DISTILLERY",
-      classType: "Kentucky Straight Bourbon Whiskey",
-      alc: "45% Alc./Vol. (90 Proof)",
-      net: "750 mL",
-      producer: "Distilled & Bottled by Old Tom Distillery, Bardstown, Kentucky",
-      warningHeading: "Government Warning:", // title case -> should FAIL (Jenny's case)
-      warningBold: false,
-      warningBody: WARNING_BODY,
-    }),
-    application: {
-      beverageType: "distilled_spirits",
-      brandName: "Old Tom Distillery",
-      classType: "Kentucky Straight Bourbon Whiskey",
-      alcoholContent: "45% Alc./Vol. (90 Proof)",
-      netContents: "750 mL",
-      producerName: "Old Tom Distillery",
-    },
-  },
+  fixture(
+    "compliant",
+    "Fully compliant baseline; case-different brand in application still matches",
+    BASE,
+    BASE_GT,
+    BASE_APP,
+    "pass"
+  ),
+  fixture(
+    "near-match-brand",
+    "Normalization: label 'STONE'S THROW' vs application 'Stone's Throw' -> pass, no model judgment",
+    { ...BASE, brand: "STONE'S THROW" },
+    { ...BASE_GT, brandName: "STONE'S THROW" },
+    { ...BASE_APP, brandName: "Stone's Throw" },
+    "pass"
+  ),
+  fixture(
+    "escalation-producer",
+    "Semantic judgment: label 'Old Tom Distillery Co.' vs application 'Old Tom Distillery Company' -> Haiku confirms equivalent",
+    { ...BASE, producer: "Bottled by Old Tom Distillery Co., Bardstown, KY" },
+    BASE_GT,
+    { ...BASE_APP, producerName: "Old Tom Distillery Company" },
+    "pass"
+  ),
+  fixture(
+    "title-case-warning",
+    "Warning heading in title case -> fail (all-caps required)",
+    { ...BASE, warning: { heading: "Government Warning:", body: WARNING_BODY, bold: false } },
+    { ...BASE_GT, warningHeadingAllCaps: false },
+    BASE_APP,
+    "fail"
+  ),
+  fixture(
+    "missing-warning",
+    "No government warning present -> fail (missing required element)",
+    { ...BASE, warning: null },
+    { ...BASE_GT, warningPresent: false, warningHeadingAllCaps: false },
+    BASE_APP,
+    "fail"
+  ),
+  fixture(
+    "reworded-warning",
+    "Warning reworded from the statute -> fail (wording mismatch)",
+    { ...BASE, warning: { heading: "GOVERNMENT WARNING:", body: REWORDED_BODY, bold: true } },
+    BASE_GT,
+    BASE_APP,
+    "fail"
+  ),
+  fixture(
+    "abv-mismatch",
+    "Application claims 40%/80 proof but label shows 45%/90 proof -> match fail",
+    BASE,
+    BASE_GT,
+    { ...BASE_APP, alcoholContent: "40% Alc./Vol. (80 Proof)" },
+    "fail"
+  ),
+  fixture(
+    "brand-mismatch",
+    "Application brand 'Eagle Ridge Distillery' but label 'OLD TOM DISTILLERY' -> match fail",
+    BASE,
+    BASE_GT,
+    { ...BASE_APP, brandName: "Eagle Ridge Distillery" },
+    "fail"
+  ),
+  fixture(
+    "glare-rotated",
+    "Robustness: compliant label with glare overlay + slight rotation -> still reads as pass",
+    { ...BASE, glare: true, rotate: -4 },
+    BASE_GT,
+    BASE_APP,
+    "pass"
+  ),
 ];
 
 module.exports = { FIXTURES, labelSvg, WARNING_BODY };

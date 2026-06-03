@@ -25,7 +25,7 @@ async function verify(imageBytes, mimeType, application = null, opts = {}) {
   const escalateEnabled = opts.escalate !== false;
   const started = Date.now();
 
-  const extraction = await extract(imageBytes, mimeType);
+  const extraction = await extract(imageBytes, mimeType, opts.extractModel);
   const fields = extraction.fields;
 
   const beverageType =
@@ -46,8 +46,10 @@ async function verify(imageBytes, mimeType, application = null, opts = {}) {
       try {
         const verdict = await judgeEquivalence(r.label, r.extracted, r.expected);
         escalations.push({ field: r.field, ...verdict });
+        // Honor the "obviously the same thing" judgment (Dave's point): a
+        // confirmed-equivalent value is a pass, not a flag — just annotated.
         matchResults[i] = verdict.equivalent
-          ? { ...r, status: "warn", reason: `Likely the same: ${verdict.reason}`, judged: true }
+          ? { ...r, status: "pass", reason: `Equivalent to "${r.expected}": ${verdict.reason}`, judged: true }
           : { ...r, status: "fail", reason: `Mismatch confirmed: ${verdict.reason}`, judged: true };
         delete matchResults[i].needsJudgment;
       } catch (err) {

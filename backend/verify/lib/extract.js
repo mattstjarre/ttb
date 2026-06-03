@@ -42,10 +42,10 @@ Rules:
   to false if the heading is title-case or lowercase (e.g. "Government Warning:").
 - confidence reflects how clearly you could read that field.`;
 
-async function extract(imageBytes, mimeType) {
+async function extract(imageBytes, mimeType, modelId = EXTRACT_MODEL) {
   const format = imageFormatFor(mimeType);
   const { text, usage, costUsd, latencyMs } = await converse({
-    modelId: EXTRACT_MODEL,
+    modelId,
     system: SYSTEM,
     content: [
       { text: INSTRUCTIONS },
@@ -63,7 +63,7 @@ async function extract(imageBytes, mimeType) {
   }
   return {
     fields: parsed,
-    model: EXTRACT_MODEL,
+    model: modelId,
     usage,
     costUsd,
     latencyMs,
