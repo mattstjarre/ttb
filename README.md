@@ -12,7 +12,8 @@ hundreds at once.
 
 ## What it does
 
-A reviewer uploads a label image (and, optionally, the claimed application values). The app:
+A reviewer **pulls up an application** — its label artwork plus the values the applicant
+claimed (pick one of the bundled sample applications, or upload a label of your own). The app:
 
 1. **Extracts** the label's fields with a vision model (brand, class/type, alcohol content,
    net contents, bottler name/address, country of origin, government warning).
@@ -20,11 +21,15 @@ A reviewer uploads a label image (and, optionally, the claimed application value
    - **Match** — do the label's values match what was claimed in the application?
    - **Regulatory** — does the label satisfy TTB rules (the Government Health Warning is
      present, exact, and correctly formatted; required fields are present)?
-3. **Returns** a per-field result — `pass` / `warn` / `fail` with the extracted value, the
-   expected value, a confidence score, and a one-line reason — in about five seconds.
+3. **Returns** a recommended decision — *approve / agent review / return for correction* — with a
+   per-field `pass` / `warn` / `fail` breakdown (extracted value, claimed value, confidence,
+   reason), in about five seconds.
 
-It also handles **batch uploads** (hundreds of labels), surfacing flagged labels first and
-exporting results to CSV.
+It also handles **batch triage** (hundreds of labels): clean labels are cleared automatically and
+the ones needing a human rise to the top, with a cleared/needs-review summary and CSV export.
+
+The functional spec, read straight from the brief, is in
+[`docs/requirements.md`](docs/requirements.md).
 
 ## Why these choices (short version)
 

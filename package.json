@@ -19,6 +19,8 @@
     "dev": "cd frontend && npm run dev",
     "shots": "node scripts/shots.mjs",
     "seed:tool": "node scripts/seed-tool.cjs",
+    "gen:samples": "node scripts/gen-samples.mjs",
+    "test:samples": "node scripts/test-samples.mjs",
     "smoke": "node eval/smoke.js",
     "eval": "node eval/run.js",
     "eval:fetch-cola": "node eval/fetch-cola-samples.js",

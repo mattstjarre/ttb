@@ -21,11 +21,11 @@ export default function ApplicationForm({
   const set = (key: keyof Application, v: string) => onChange({ ...value, [key]: v });
 
   return (
-    <details className="optional">
-      <summary>Application details to match against (optional)</summary>
+    <div>
+      <div className="fields-head">Claimed values</div>
       <p className="hint">
-        Enter the values claimed on the application to check the label against them. Leave blank to
-        check TTB labeling requirements only.
+        What the applicant claimed on the application. The label is checked against these. Leave
+        blank to check TTB labeling requirements only.
       </p>
 
       <div className="field">
@@ -53,6 +53,6 @@ export default function ApplicationForm({
           />
         </div>
       ))}
-    </details>
+    </div>
   );
 }

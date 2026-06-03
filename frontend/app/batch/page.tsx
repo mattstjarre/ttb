@@ -30,6 +30,8 @@ export default function BatchPage() {
 
   const done = items.filter((i) => i.state === "done" || i.state === "error").length;
   const flagged = items.filter((i) => i.result && i.result.overall !== "pass").length;
+  const cleared = items.filter((i) => i.result?.overall === "pass").length;
+  const needsReview = items.filter((i) => (i.result && i.result.overall !== "pass") || i.state === "error").length;
 
   function patch(id: number, patch: Partial<Item>) {
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)));
@@ -98,17 +100,17 @@ export default function BatchPage() {
     <Gate>
     <div className="container">
       <div className="page-intro">
-        <h1>Batch check</h1>
+        <h1>Batch triage</h1>
         <p>
-          Upload many labels at once to screen them against TTB labeling requirements. Flagged labels
-          sort to the top so you can clear the queue fast.
+          Screen a stack of labels against TTB labeling requirements. Clean labels are cleared
+          automatically; the ones that need a human rise to the top so you can work the exceptions.
         </p>
       </div>
 
       <div className="banner-note">
         Batch screens each label against <b>federal labeling requirements</b> (warning, required
-        elements). To match a single label against specific application values, use the{" "}
-        <Link href="/">Single label</Link> screen.
+        elements). To match a single label against a specific application&rsquo;s claimed values, use{" "}
+        <Link href="/">Review an application</Link>.
       </div>
 
       <div className="toolbar">
@@ -137,6 +139,23 @@ export default function BatchPage() {
       {items.length > 0 && (
         <div className="progress" style={{ marginBottom: 18 }} aria-hidden>
           <i style={{ width: `${(done / items.length) * 100}%` }} />
+        </div>
+      )}
+
+      {done > 0 && (
+        <div className="triage">
+          <div className="t-stat t-clear">
+            <b>{cleared}</b>
+            <span>cleared</span>
+          </div>
+          <div className="t-stat t-review">
+            <b>{needsReview}</b>
+            <span>need review</span>
+          </div>
+          <div className="t-stat">
+            <b>{done}/{items.length}</b>
+            <span>processed</span>
+          </div>
         </div>
       )}
 

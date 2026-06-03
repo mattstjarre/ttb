@@ -104,6 +104,12 @@ enabled).
   elements list. We defined a minimal application object (brand, class/type, alcohol content, net
   contents, producer, country of origin, beverage type) standing in for the COLA form data — all
   public label fields, no permittee PII.
+- **The unit of work is an *application*, not a loose image.** The UI has the agent *pull up an
+  application* — its claimed fields and label artwork bundled together (a set of realistic sample
+  applications, or upload-your-own) — mirroring how a real COLA application arrives, rather than
+  hand-keying values. Since there is no COLA feed to read from (out of scope), the samples stand in
+  for that source. Batch is framed as **triage**: clean labels clear automatically, exceptions rise
+  to the top. See [`requirements.md`](requirements.md) for the full derivation.
 - **Application data is optional.** With it: match + regulatory. Without it: regulatory-only — so a
   label can be checked even with nothing to match against.
 - Required-element sets vary by beverage type; ABV is treated as a hard requirement for spirits and

@@ -35,10 +35,10 @@ export function SiteHeader() {
         </span>
         <nav aria-label="Primary">
           <Link href="/" className={!isBatch ? "active" : ""}>
-            Single label
+            Review
           </Link>
           <Link href="/batch/" className={isBatch ? "active" : ""}>
-            Batch
+            Batch triage
           </Link>
         </nav>
       </div>

@@ -21,9 +21,9 @@ export function StatusBadge({ status }: { status: Status | "unreadable" }) {
 }
 
 const ROLLUP: Record<Status, { icon: string; title: string; body: string }> = {
-  pass: { icon: "✓", title: "Label passes all checks", body: "Every checked field matches and all required elements are present and correctly formatted." },
-  warn: { icon: "!", title: "Label needs a human review", body: "Most checks passed, but one or more items should be confirmed by an agent." },
-  fail: { icon: "✕", title: "Issues found on this label", body: "One or more checks failed. See the flagged items below." },
+  pass: { icon: "✓", title: "Recommend: approve", body: "Every checked field matches and all required elements are present and correctly formatted." },
+  warn: { icon: "!", title: "Recommend: agent review", body: "Most checks passed, but one or more items should be confirmed by an agent before approval." },
+  fail: { icon: "✕", title: "Recommend: return for correction", body: "One or more checks failed. See the flagged items below." },
 };
 
 function Row({ f }: { f: FieldResult }) {
