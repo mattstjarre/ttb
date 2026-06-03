@@ -38,6 +38,24 @@ export class StaticSite extends Construct {
     super(scope, id);
     const stack = cdk.Stack.of(this);
 
+    // Serve the guest SPA page for /guest/{code} deep links. Without this, S3
+    // 404s on the unknown key and CloudFront's error fallback serves the home
+    // page instead — so the guest code never gets redeemed. The guest page
+    // reads the code from the path client-side.
+    const guestRewrite = new cloudfront.Function(this, "GuestRewrite", {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(`
+        function handler(event) {
+          var request = event.request;
+          var uri = request.uri;
+          if (uri.indexOf('/guest/') === 0 && uri !== '/guest/' && uri.indexOf('.') === -1) {
+            request.uri = '/guest/index.html';
+          }
+          return request;
+        }
+      `),
+    });
+
     this.bucket = new s3.Bucket(this, "Bucket", {
       bucketName: props.bucketName,
       publicReadAccess: true,
@@ -67,6 +85,9 @@ export class StaticSite extends Construct {
           enableAcceptEncodingGzip: true,
           enableAcceptEncodingBrotli: true,
         }),
+        functionAssociations: [
+          { function: guestRewrite, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
+        ],
       },
       defaultRootObject: "index.html",
       errorResponses: [
