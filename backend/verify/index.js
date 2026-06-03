@@ -11,6 +11,7 @@
 const crypto = require("crypto");
 const { verify } = require("./lib/verify");
 const { getAuthContext, loadGuestCode, capExhausted, recordGuestUsage, redeemGuest } = require("./shared/auth");
+const { writeEvent } = require("./shared/audit");
 const { createBatch, getBatch } = require("./lib/store");
 
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "").split(",").filter(Boolean);
@@ -48,6 +49,9 @@ exports.handler = async (event) => {
       const { code } = JSON.parse(event.body || "{}");
       const sourceIp = event.requestContext?.identity?.sourceIp || "unknown";
       const result = await redeemGuest(code, sourceIp);
+      if (result.status === 200 && result.body?.user?.email) {
+        await writeEvent({ email: result.body.user.email, type: "guest_redeem" }).catch(() => {});
+      }
       return respond(result.status, result.body, origin);
     }
 
@@ -83,9 +87,25 @@ async function handleVerify(event, origin, auth) {
   const result = await verify(imageBytes, mimeType, application, { escalate });
 
   // Bill the guest cap after a successful run.
+  const t = totalTokens(result);
   if (guestCode) {
-    const t = totalTokens(result);
     await recordGuestUsage(guestCode, t.inputTokens, t.outputTokens);
+  }
+
+  // Record the verification on the user's activity timeline (powers the
+  // dashboard "Guest activity" view). Fire-and-forget.
+  if (auth.user?.email) {
+    await writeEvent({
+      email: auth.user.email,
+      type: "label_verify",
+      overall: result.overall,
+      beverageType: result.beverageType,
+      flagged: result.fields.filter((f) => f.status !== "pass").length,
+      fieldsChecked: result.fields.length,
+      latencyMs: result.latencyMs,
+      tokensIn: t.inputTokens,
+      tokensOut: t.outputTokens,
+    }).catch(() => {});
   }
   return respond(200, result, origin);
 }
