@@ -41,6 +41,24 @@ test("country matches across aliases/codes (Mexico == MX, USA == United States)"
   assert.equal(one({ countryOfOrigin: field("Product of France") }, { countryOfOrigin: "France" }).status, "pass");
 });
 
+test("structured net-contents values from the form parse to mL (authorized fills)", () => {
+  assert.equal(parseVolumeMl("1.75 L"), 1750);
+  assert.equal(parseVolumeMl("900 mL"), 900);
+  assert.equal(parseVolumeMl("187 mL"), 187);
+  assert.equal(parseVolumeMl("3 L"), 3000);
+  assert.equal(one({ netContents: field("1.75 L") }, { netContents: "1.75 L" }).status, "pass");
+});
+
+test("structured ABV value from the form (\"40%\") matches the label", () => {
+  const fields = { alcoholContent: field("40% Alc./Vol. (80 Proof)", { abv: 40 }) };
+  assert.equal(one(fields, { alcoholContent: "40%" }).status, "pass");
+});
+
+test("country dropdown default \"United States\" matches a USA label", () => {
+  assert.equal(canonicalCountry("United States"), "united states");
+  assert.equal(one({ countryOfOrigin: field("USA") }, { countryOfOrigin: "United States" }).status, "pass");
+});
+
 test("brand: case/punctuation normalization passes (STONE'S THROW)", () => {
   const fields = { brandName: field("STONE'S THROW") };
   assert.equal(one(fields, { brandName: "Stone's Throw" }).status, "pass");
@@ -62,6 +80,43 @@ test("ambiguous fields (producer/country) mismatch -> warn (review), not fail", 
   assert.equal(r1.status, "warn");
   const r2 = one({ countryOfOrigin: field("Japan") }, { countryOfOrigin: "France" });
   assert.equal(r2.status, "warn");
+});
+
+test("imported product: matches the IMPORTER line, not the foreign producer (the Kaiyō fix)", () => {
+  // Label carries both: producer "Kaiyo Trg Ltd" (Japan) AND importer "Park Street Imports".
+  const r = one(
+    { producerName: field("Kaiyo Trg Ltd"), importerName: field("Park Street Imports") },
+    { producerName: "Park Street Imports", imported: true }
+  );
+  assert.equal(r.status, "pass");
+  assert.equal(r.label, "Importer / responsible party");
+  assert.equal(r.extracted, "Park Street Imports");
+  assert.match(r.reason, /producer "Kaiyo Trg Ltd"/); // foreign producer surfaced as context
+});
+
+test("imported product: no importer line read -> review (confirm importer on label)", () => {
+  const r = one(
+    { producerName: field("Kaiyo Trg Ltd") }, // only the producer was extracted
+    { producerName: "Park Street Imports", imported: true }
+  );
+  assert.equal(r.status, "warn");
+  assert.equal(r.label, "Importer / responsible party");
+  assert.match(r.reason, /no U\.S\. importer line/i);
+});
+
+test("imported product: importer line differs from claim -> review", () => {
+  const r = one(
+    { importerName: field("Acme Beverage Imports") },
+    { producerName: "Park Street Imports", imported: true }
+  );
+  assert.equal(r.status, "warn");
+  assert.match(r.reason, /differs from claimed/i);
+});
+
+test("domestic product: producer keeps the bottler/producer label", () => {
+  const r = one({ producerName: field("Old Tom Distillery") }, { producerName: "Old Tom Distillery" });
+  assert.equal(r.status, "pass");
+  assert.equal(r.label, "Name of bottler/producer");
 });
 
 test("missing extracted value fails the match", () => {

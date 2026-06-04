@@ -8,7 +8,8 @@
 const { extract } = require("./extract");
 const { compareMatch, compareRegulatory, applyConfidence } = require("./compare");
 const { judgeEquivalence } = require("./escalate");
-const { normalizedEqual } = require("./normalize");
+const { normalizeText } = require("./normalize");
+const { isClassTypeOnly } = require("./rules");
 
 function rollup(fields) {
   if (fields.some((f) => f.status === "fail")) return "fail";
@@ -17,7 +18,7 @@ function rollup(fields) {
 }
 
 const CORE_FIELDS = ["brandName", "classType", "alcoholContent", "netContents", "producerName"];
-const SCALAR_FIELDS = [...CORE_FIELDS, "producerAddress", "countryOfOrigin"];
+const SCALAR_FIELDS = [...CORE_FIELDS, "importerName", "producerAddress", "countryOfOrigin"];
 
 function unreadableResult(started, model, message, extraction) {
   return {
@@ -77,11 +78,23 @@ function mergeFields(fieldsList) {
   merged.governmentWarning = w || fieldsList.map((f) => f?.governmentWarning).find(Boolean) || { present: false };
   if (wIdx >= 0) sources.governmentWarning = wIdx;
 
-  // Misassignment guard: a brand that's identical to the class/type designation
-  // is the class stuffed into the brand slot (not a real brand) — drop it so it
-  // can't satisfy the "brand present" check while failing the application match.
-  if (merged.brandName?.value && merged.classType?.value && normalizedEqual(merged.brandName.value, merged.classType.value)) {
-    merged.brandName = { value: null, confidence: 0 };
+  // Misassignment guard: the model sometimes stuffs the class/type designation
+  // into the brand slot — most often on a stylized label whose real brand it
+  // couldn't read (e.g. "TEQUILA BLANCO" as the brand). Detect it when the brand
+  // is exactly the class, or is purely class/type words with no distinctive
+  // element (a number like "1800" counts as distinctive, so real brands survive).
+  // Drop the bogus brand so it can't satisfy "brand present" while failing the
+  // match; if it held the fuller class text, recover that as the class.
+  const bn = merged.brandName?.value;
+  if (bn) {
+    const nbn = normalizeText(bn);
+    const nct = merged.classType?.value ? normalizeText(merged.classType.value) : "";
+    if (nbn === nct || isClassTypeOnly(bn)) {
+      if (!nct || (nbn.includes(nct) && nbn !== nct)) {
+        merged.classType = merged.brandName; // brand slot held the more complete class designation
+      }
+      merged.brandName = { value: null, confidence: 0 };
+    }
   }
 
   merged.beverageTypeGuess = fieldsList.map((f) => f?.beverageTypeGuess).find((b) => b && b !== "unknown") || "unknown";

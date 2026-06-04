@@ -73,10 +73,51 @@ function requirementsFor(beverageType) {
   return REQUIRED_FIELDS[beverageType] || REQUIRED_FIELDS.distilled_spirits;
 }
 
+// Tokens that are class/type designation words (not distinctive brand words).
+// Used to detect when the model stuffed a class designation into the brand slot
+// (e.g. brand "TEQUILA BLANCO" on a stylized label whose real brand wasn't read).
+const CLASS_TYPE_TOKENS = new Set([
+  // spirits
+  "whiskey", "whisky", "bourbon", "rye", "scotch", "tennessee", "irish", "canadian", "japanese",
+  "single", "malt", "blended", "straight", "vodka", "gin", "london", "dry", "genever",
+  "tequila", "blanco", "silver", "reposado", "anejo", "joven", "mezcal", "raicilla", "sotol",
+  "rum", "white", "aged", "spiced", "dark", "gold", "overproof", "cachaca", "cachaça",
+  "brandy", "cognac", "armagnac", "calvados", "grappa", "pisco", "eau", "vie",
+  "liqueur", "cordial", "schnapps", "absinthe", "aquavit", "akvavit", "amaretto", "sambuca",
+  "vermouth", "bitters", "apertif", "aperitif", "spirit", "spirits", "distilled",
+  // wine
+  "wine", "red", "rose", "rosé", "sparkling", "champagne", "cabernet", "sauvignon", "merlot",
+  "pinot", "noir", "grigio", "gris", "blanc", "chardonnay", "zinfandel", "syrah", "shiraz",
+  "malbec", "garnacha", "grenache", "riesling", "sangiovese", "tempranillo", "nebbiolo",
+  "port", "sherry", "madeira", "moscato", "prosecco", "cava", "table", "dessert", "fortified",
+  // beer / malt
+  "beer", "ale", "lager", "ipa", "india", "pale", "stout", "porter", "pilsner", "pilsener",
+  "amber", "wheat", "hefeweizen", "weizen", "sour", "saison", "dubbel", "tripel", "bock",
+  "beverage", "brown", "blonde", "cream", "kolsch", "gose", "lambic", "hazy",
+]);
+
+// True when EVERY alphabetic token of `str` is a class/type word — i.e. the text
+// is a class designation with no distinctive brand element. A numeric token
+// (e.g. "1800", "100") counts as distinctive and makes this false.
+function isClassTypeOnly(str) {
+  if (!str) return false;
+  const tokens = normalizeText(str).split(/\s+/).filter(Boolean);
+  if (!tokens.length) return false;
+  let classTokens = 0;
+  for (const t of tokens) {
+    if (/\d/.test(t)) return false; // a number is a distinctive brand element
+    if (t.length <= 1) continue; // ignore stray single letters / connectors
+    if (CLASS_TYPE_TOKENS.has(t)) classTokens++;
+    else return false; // a non-class word means it's a real brand
+  }
+  return classTokens > 0;
+}
+
 module.exports = {
   CANONICAL_WARNING,
   REQUIRED_FIELDS,
   FIELD_LABELS,
   evaluateWarning,
   requirementsFor,
+  isClassTypeOnly,
 };

@@ -2,9 +2,24 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert");
-const { evaluateWarning, CANONICAL_WARNING, requirementsFor } = require("../lib/rules");
+const { evaluateWarning, CANONICAL_WARNING, requirementsFor, isClassTypeOnly } = require("../lib/rules");
 
 const GOOD = { present: true, text: CANONICAL_WARNING, headingAllCaps: true, appearsBold: true };
+
+test("isClassTypeOnly: pure class designations are detected, real brands are not", () => {
+  // Pure class/type text (no distinctive brand element) -> true
+  assert.equal(isClassTypeOnly("TEQUILA BLANCO"), true);
+  assert.equal(isClassTypeOnly("Tequila"), true);
+  assert.equal(isClassTypeOnly("Straight Bourbon Whiskey"), true);
+  assert.equal(isClassTypeOnly("India Pale Ale"), true);
+  // Real brands (incl. brands that contain a class word, or a number) -> false
+  assert.equal(isClassTypeOnly("Tequila Ocho"), false);
+  assert.equal(isClassTypeOnly("1800 Tequila"), false);
+  assert.equal(isClassTypeOnly("Espolòn"), false);
+  assert.equal(isClassTypeOnly("Old Tom Distillery"), false);
+  assert.equal(isClassTypeOnly(""), false);
+  assert.equal(isClassTypeOnly(null), false);
+});
 
 test("warning: exact statutory text passes every check", () => {
   const w = evaluateWarning(GOOD);

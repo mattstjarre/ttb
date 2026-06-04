@@ -22,6 +22,7 @@ const INSTRUCTIONS = `Extract the following from the label image and respond wit
   "alcoholContent":   { "value": string|null, "abv": number|null, "proof": number|null, "confidence": 0.0-1.0 },
   "netContents":      { "value": string|null, "confidence": 0.0-1.0 },
   "producerName":     { "value": string|null, "confidence": 0.0-1.0 },
+  "importerName":     { "value": string|null, "confidence": 0.0-1.0 },
   "producerAddress":  { "value": string|null, "confidence": 0.0-1.0 },
   "countryOfOrigin":  { "value": string|null, "confidence": 0.0-1.0 },
   "beverageTypeGuess": "distilled_spirits"|"wine"|"beer"|"unknown",
@@ -45,8 +46,13 @@ Rules:
 - For classType, capture the COMPLETE class/type designation as printed. For wine that means the
   varietal/type AND any appellation together (e.g. "Cabernet Sauvignon, Vin de France"); for spirits
   the full class (e.g. "Kentucky Straight Bourbon Whiskey", "Tequila Blanco").
-- For producerName, the responsible party. On an IMPORTED product that is the U.S. importer
-  (e.g. "Imported by …", "Sole US Importer …"), not the foreign producer. Otherwise the bottler/producer.
+- producerName is the party that MADE the product — the bottler/distiller/producer
+  ("Produced by …", "Distilled & Bottled by …", "Bottled by …"). On an imported product
+  this is frequently the FOREIGN producer (e.g. "Produced by Kaiyo Trg Ltd, Osaka, Japan").
+- importerName is the U.S. importer / responsible party, captured SEPARATELY whenever the
+  label names one ("Imported by …", "Sole US Importer …", "Imported & Bottled by …"). Keep it
+  distinct from producerName — never put the same line in both. Return null when the label has
+  no importer statement (a domestic product usually won't have one).
 - For countryOfOrigin, the stated country of origin (e.g. "Product of France"); if there is no explicit
   statement but the producer/importer address names a foreign country, use that country.
 - CRITICAL — do not invent or infer. Only report what is VISIBLY PRINTED on the label. If a field

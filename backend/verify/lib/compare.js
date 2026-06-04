@@ -104,6 +104,8 @@ function compareMatch(fields, application) {
       results.push(judgeNetContents(extracted, expected, confidence));
     } else if (key === "countryOfOrigin") {
       results.push(judgeCountry(extracted, expected, confidence));
+    } else if (key === "producerName") {
+      results.push(judgeProducer(fields, expected, application.imported === true));
     } else {
       results.push(judgeField(key, extracted, expected, confidence));
     }
@@ -161,6 +163,39 @@ function judgeCountry(extracted, expected, confidence) {
     return { ...base, status: "pass", reason: "Country of origin matches" };
   }
   return { ...base, status: "warn", reason: `Differs from claimed "${expected}" — please verify` };
+}
+
+// Producer is import-aware, using the importer/producer split from extraction.
+// On an imported product the label carries BOTH the foreign producer and the U.S.
+// importer; the responsible party the application claims is the importer, so we
+// match against the extracted importer line (the producer is context). On a
+// domestic product we match the producer as before.
+function judgeProducer(fields, expected, imported) {
+  const producer = extractedValue(fields, "producerName");
+  const importer = extractedValue(fields, "importerName");
+
+  if (!imported) {
+    return judgeField("producerName", producer.value, expected, producer.confidence);
+  }
+
+  // Prefer the importer line; fall back to the producer line only if no importer
+  // was read from the label.
+  const source = importer.value != null ? importer : producer;
+  const r = judgeField("producerName", source.value, expected, source.confidence);
+  r.label = "Importer / responsible party";
+
+  if (importer.value == null) {
+    // No importer line read — we can't confirm the importer is on the label.
+    r.status = r.status === "fail" ? "fail" : "warn";
+    r.reason = producer.value
+      ? `No U.S. importer line was read; the label names producer "${producer.value}". Confirm importer "${expected}" appears on the label.`
+      : `No importer / responsible-party name was read from the label. Confirm "${expected}" appears.`;
+  } else if (r.status === "warn") {
+    r.reason = `Label importer "${importer.value}" differs from claimed "${expected}" — please verify.`;
+  } else if (r.status === "pass" && producer.value && !normalizedEqual(producer.value, importer.value)) {
+    r.reason = `Matches the U.S. importer on the label. (Label also names producer "${producer.value}".)`;
+  }
+  return r;
 }
 
 function judgeField(key, extracted, expected, confidence) {
@@ -244,13 +279,15 @@ function compareRegulatory(fields, beverageType, application) {
   // Required-fields-present per beverage type — only those the application did
   // NOT claim (claimed ones are covered by the match dimension above).
   const reqs = requirementsFor(beverageType);
+  const importer = application?.imported === true;
   for (const key of reqs.required) {
     if (claimed.has(key)) continue;
     const { value } = extractedValue(fields, key);
+    const label = key === "producerName" && importer ? "Importer / responsible party" : undefined;
     if (value == null) {
-      results.push(reg(key, "fail", `Required element missing for ${beverageType.replace("_", " ")}`, null));
+      results.push(reg(key, "fail", `Required element missing for ${beverageType.replace("_", " ")}`, null, label));
     } else {
-      results.push(reg(key, "pass", "Present", value));
+      results.push(reg(key, "pass", "Present", value, label));
     }
   }
   for (const key of reqs.recommended || []) {
@@ -263,8 +300,8 @@ function compareRegulatory(fields, beverageType, application) {
   return results;
 }
 
-function reg(field, status, reason, extracted) {
-  return { field, label: FIELD_LABELS[field] || field, dimension: "regulatory", status, reason, extracted };
+function reg(field, status, reason, extracted, label) {
+  return { field, label: label || FIELD_LABELS[field] || field, dimension: "regulatory", status, reason, extracted };
 }
 
 module.exports = { compareMatch, compareRegulatory, applyConfidence, judgeField, parseAbv, parseVolumeMl, canonicalCountry, ESCALATE_FLOOR, LOW_CONFIDENCE };
