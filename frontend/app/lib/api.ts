@@ -49,25 +49,56 @@ async function asError(res: Response): Promise<never> {
   throw new Error(detail);
 }
 
+// A single verification call is bounded server-side (~5s/label), but allow margin
+// for multi-image applications and Lambda cold starts. Lighter GET calls fail fast.
+const VERIFY_TIMEOUT_MS = 30000;
+const QUICK_TIMEOUT_MS = 12000;
+
+// fetch with an abort-based timeout so a stalled Bedrock/network call never hangs
+// the UI. Translates aborts and network failures into friendly, actionable errors;
+// HTTP error responses are left for asError() to surface the server's message.
+async function fetchWithTimeout(
+  input: string,
+  init: RequestInit = {},
+  timeoutMs = QUICK_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") {
+      throw new Error("The request timed out — the label service may be busy. Please try again.");
+    }
+    throw new Error("Couldn't reach the verification service. Check your connection and try again.");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function verifyApplication(
   images: Array<{ base64: string; mimeType: string }>,
   application: Application | null
 ): Promise<VerifyResult> {
   if (!API) throw new Error("API URL is not configured (NEXT_PUBLIC_API_URL).");
-  const res = await fetch(`${API}/verify`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...authHeader() },
-    body: JSON.stringify({
-      images: images.map((i) => ({ base64: i.base64, mimeType: i.mimeType })),
-      application: application && Object.keys(application).length ? application : null,
-    }),
-  });
+  const res = await fetchWithTimeout(
+    `${API}/verify`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeader() },
+      body: JSON.stringify({
+        images: images.map((i) => ({ base64: i.base64, mimeType: i.mimeType })),
+        application: application && Object.keys(application).length ? application : null,
+      }),
+    },
+    VERIFY_TIMEOUT_MS
+  );
   if (!res.ok) await asError(res);
   return res.json();
 }
 
 export async function getConfig(): Promise<{ authMode: string; status: string }> {
-  const res = await fetch(`${API}/config`, { headers: authHeader() });
+  const res = await fetchWithTimeout(`${API}/config`, { headers: authHeader() });
   if (!res.ok) await asError(res);
   return res.json();
 }
@@ -82,7 +113,7 @@ export interface MeUser {
 // Access gate: ask the API who we are. 200 = authorized; 403 = signed in but
 // the Label Verification tool isn't assigned; 401 = not signed in.
 export async function checkAccess(): Promise<{ status: number; authorized: boolean; user: MeUser | null }> {
-  const res = await fetch(`${API}/me`, { headers: authHeader() });
+  const res = await fetchWithTimeout(`${API}/me`, { headers: authHeader() });
   let body: { authorized?: boolean; user?: MeUser } = {};
   try {
     body = await res.json();
@@ -95,7 +126,7 @@ export async function checkAccess(): Promise<{ status: number; authorized: boole
 // Exchange a guest access code for a session (the guest "login").
 export async function redeemGuest(code: string): Promise<{ token: string; user: { name: string } }> {
   if (!API) throw new Error("API URL is not configured.");
-  const res = await fetch(`${API}/auth/redeem-guest`, {
+  const res = await fetchWithTimeout(`${API}/auth/redeem-guest`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code }),

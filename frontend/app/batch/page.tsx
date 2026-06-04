@@ -8,7 +8,7 @@ import { StatusBadge } from "../components/Results";
 import Gate from "../components/Gate";
 import type { PreparedImage, Status, VerifyResult } from "../lib/types";
 
-type ItemState = "queued" | "reading" | "verifying" | "done" | "error";
+type ItemState = "queued" | "reading" | "verifying" | "done" | "error" | "canceled";
 interface Item {
   id: number;
   fileName: string;
@@ -19,14 +19,17 @@ interface Item {
 }
 
 const CONCURRENCY = 3; // gentle on the Bedrock rate quota
+const MAX_BATCH = 300; // matches the peak-season ceiling; larger dumps use the async pipeline
 
 const STATUS_RANK: Record<string, number> = { unreadable: 0, fail: 0, warn: 1, pass: 2 };
 
 export default function BatchPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [running, setRunning] = useState(false);
+  const [notice, setNotice] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const idRef = useRef(0);
+  const cancelRef = useRef(false);
 
   const done = items.filter((i) => i.state === "done" || i.state === "error").length;
   const flagged = items.filter((i) => i.result && i.result.overall !== "pass").length;
@@ -39,24 +42,37 @@ export default function BatchPage() {
 
   async function onFiles(files: FileList | null) {
     if (!files?.length) return;
-    const fresh: Item[] = Array.from(files).map((f) => ({
+    let incoming = Array.from(files);
+    if (incoming.length > MAX_BATCH) {
+      setNotice(
+        `This screen processes up to ${MAX_BATCH} labels at a time — the first ${MAX_BATCH} of ${incoming.length} were queued. ` +
+          `For larger peak-season dumps, the async pipeline (S3 → SQS → concurrency-capped workers) is the production path.`
+      );
+      incoming = incoming.slice(0, MAX_BATCH);
+    } else {
+      setNotice("");
+    }
+    const fresh: Item[] = incoming.map((f) => ({
       id: idRef.current++,
       fileName: f.name,
       state: "queued" as ItemState,
     }));
     setItems((prev) => [...prev, ...fresh]);
+    cancelRef.current = false;
     setRunning(true);
 
-    const fileList = Array.from(files);
+    const fileList = incoming;
     let cursor = 0;
     async function worker() {
       while (cursor < fileList.length) {
+        if (cancelRef.current) return;
         const i = cursor++;
         const item = fresh[i];
         const file = fileList[i];
         try {
           patch(item.id, { state: "reading" });
           const img: PreparedImage = await prepareImage(file);
+          if (cancelRef.current) return;
           patch(item.id, { state: "verifying", previewUrl: img.previewUrl });
           const result = await verifyApplication([{ base64: img.base64, mimeType: img.mimeType }], null);
           patch(item.id, { state: "done", result });
@@ -66,7 +82,18 @@ export default function BatchPage() {
       }
     }
     await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+    // Anything still in flight when a cancel landed is marked canceled (distinct from a real error).
+    if (cancelRef.current) {
+      setItems((prev) =>
+        prev.map((it) => (it.state === "queued" || it.state === "reading" || it.state === "verifying" ? { ...it, state: "canceled" } : it))
+      );
+    }
     setRunning(false);
+    cancelRef.current = false;
+  }
+
+  function cancel() {
+    cancelRef.current = true;
   }
 
   function exportCsv() {
@@ -115,7 +142,7 @@ export default function BatchPage() {
 
       <div className="toolbar">
         <button className="btn btn-primary" onClick={() => inputRef.current?.click()} disabled={running} type="button">
-          {running ? "Processing…" : "Upload labels"}
+          {running ? "Processing…" : items.length ? "Add more labels" : "Upload labels"}
         </button>
         <input
           ref={inputRef}
@@ -125,6 +152,11 @@ export default function BatchPage() {
           hidden
           onChange={(e) => onFiles(e.target.files)}
         />
+        {running && (
+          <button className="btn btn-outline btn-sm" onClick={cancel} disabled={cancelRef.current} type="button">
+            Cancel
+          </button>
+        )}
         <button className="btn btn-outline btn-sm" onClick={exportCsv} disabled={!items.some((i) => i.result)} type="button">
           Export CSV
         </button>
@@ -136,8 +168,23 @@ export default function BatchPage() {
         )}
       </div>
 
+      {notice && (
+        <div className="banner-note banner-note-err" role="status" style={{ marginBottom: 18 }}>
+          {notice}
+        </div>
+      )}
+
       {items.length > 0 && (
-        <div className="progress" style={{ marginBottom: 18 }} aria-hidden>
+        <div
+          className="progress"
+          style={{ marginBottom: 18 }}
+          role="progressbar"
+          aria-label="Batch progress"
+          aria-valuemin={0}
+          aria-valuemax={items.length}
+          aria-valuenow={done}
+          aria-valuetext={`${done} of ${items.length} labels processed`}
+        >
           <i style={{ width: `${(done / items.length) * 100}%` }} />
         </div>
       )}
@@ -169,13 +216,18 @@ export default function BatchPage() {
       ) : (
         <div className="table-wrap">
           <table className="batch">
+            <caption className="sr-only">
+              Batch results, labels needing review sorted first. {done} of {items.length} processed.
+            </caption>
             <thead>
               <tr>
-                <th style={{ width: 56 }}></th>
-                <th>Label</th>
-                <th style={{ width: 130 }}>Result</th>
-                <th style={{ width: 90 }}>Issues</th>
-                <th>Flagged items</th>
+                <th scope="col" style={{ width: 56 }}>
+                  <span className="sr-only">Label thumbnail</span>
+                </th>
+                <th scope="col">Label</th>
+                <th scope="col" style={{ width: 130 }}>Result</th>
+                <th scope="col" style={{ width: 90 }}>Issues</th>
+                <th scope="col">Flagged items</th>
               </tr>
             </thead>
             <tbody>
@@ -197,7 +249,9 @@ export default function BatchPage() {
                       {r ? (
                         <StatusBadge status={r.overall} />
                       ) : it.state === "error" ? (
-                        <span className="badge fail"><span className="dot" />Error</span>
+                        <span className="badge fail"><span className="dot" aria-hidden />Error</span>
+                      ) : it.state === "canceled" ? (
+                        <span style={{ color: "var(--ink-muted)", fontSize: "0.85rem" }}>Canceled</span>
                       ) : (
                         <span style={{ color: "var(--ink-muted)", fontSize: "0.85rem" }}>
                           {it.state === "reading" ? "Reading…" : it.state === "verifying" ? "Verifying…" : "Queued"}

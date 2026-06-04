@@ -123,6 +123,7 @@ export default function ApplicationForm({
           type="text"
           placeholder="e.g. Old Tom"
           value={value.brandName || ""}
+          aria-required={required.has("brandName") || undefined}
           onChange={(e) => set("brandName", e.target.value)}
         />
       </div>
@@ -155,13 +156,22 @@ export default function ApplicationForm({
               step={0.1}
               placeholder="e.g. 40"
               value={abvDigits}
+              aria-required={required.has("alcoholContent") || undefined}
+              aria-invalid={abvInvalid || undefined}
+              aria-describedby={abvInvalid ? `${uid}-abv-err` : abvAtypical ? `${uid}-abv-note` : undefined}
               onChange={(e) => set("alcoholContent", e.target.value === "" ? "" : `${e.target.value}%`)}
             />
             <span className="suffix">% Alc./Vol.</span>
           </div>
-          {abvInvalid && <p className="field-err">Enter a percentage between 0 and 100.</p>}
+          {abvInvalid && (
+            <p className="field-err" id={`${uid}-abv-err`}>
+              Enter a percentage between 0 and 100.
+            </p>
+          )}
           {abvAtypical && (
-            <p className="field-note">Unusual for {bev === "distilled_spirits" ? "spirits" : bev} ({abvRange.typical}) — double-check.</p>
+            <p className="field-note" id={`${uid}-abv-note`}>
+              Unusual for {bev === "distilled_spirits" ? "spirits" : bev} ({abvRange.typical}) — double-check.
+            </p>
           )}
         </div>
 
@@ -209,6 +219,7 @@ export default function ApplicationForm({
           type="text"
           placeholder={value.imported ? "e.g. Park Street Imports, Miami FL" : "e.g. Old Tom Distillery, Bardstown KY"}
           value={value.producerName || ""}
+          aria-required={required.has("producerName") || undefined}
           onChange={(e) => set("producerName", e.target.value)}
         />
       </div>
@@ -223,6 +234,7 @@ export default function ApplicationForm({
             type="text"
             placeholder="Start typing — e.g. Mexico"
             value={value.countryOfOrigin || ""}
+            aria-required={required.has("countryOfOrigin") || undefined}
             onChange={(e) => set("countryOfOrigin", e.target.value)}
             list={`${uid}-country-dl`}
             autoComplete="off"

@@ -167,7 +167,7 @@ export default function Home() {
               onChange={(e) => uploadOwn(e.target.files)}
             />
             {error && (
-              <div className="error-box" style={{ marginTop: 16 }}>
+              <div className="error-box" style={{ marginTop: 16 }} role="alert">
                 {error}
               </div>
             )}
@@ -221,7 +221,7 @@ export default function Home() {
                   </div>
                 )}
                 {error && (
-                  <div className="error-box" style={{ marginTop: 16 }}>
+                  <div className="error-box" style={{ marginTop: 16 }} role="alert">
                     {error}
                   </div>
                 )}

@@ -331,6 +331,32 @@ table.batch td .thumb { width: 38px; height: 38px; object-fit: cover; border-rad
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
 
+/* ---------- Accessibility: skip link + keyboard focus ---------- */
+.skip-link {
+  position: absolute; left: 8px; top: -56px; z-index: 1000;
+  background: var(--primary-darker); color: var(--white); font-weight: 700;
+  padding: 10px 16px; border-radius: var(--radius); text-decoration: none;
+  transition: top .15s ease;
+}
+.skip-link:focus { top: 8px; color: var(--white); outline: 3px solid var(--gold); outline-offset: 2px; }
+main:focus { outline: none; } /* programmatic focus target after skip, no visible ring */
+
+/* Visible keyboard focus on every interactive surface (pointer clicks stay clean). */
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+.sample-card:focus-visible,
+.masthead .emblem:focus-visible,
+.masthead nav a:focus-visible,
+summary:focus-visible,
+.preview .change:focus-visible,
+input[type="checkbox"]:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+/* Invalid form field gets an error-colored border (paired with aria-invalid). */
+.field input[aria-invalid="true"] { border-color: var(--error-border); }
+
 /* ---------- Sample applications ---------- */
 .sample-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 @media (min-width: 980px) { .sample-grid { grid-template-columns: repeat(3, 1fr); } }
