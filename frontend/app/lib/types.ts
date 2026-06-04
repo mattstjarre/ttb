@@ -35,6 +35,10 @@ export interface VerifyResult {
 
 export interface Application {
   beverageType?: string;
+  // Whether the product is imported. Drives whether country of origin is shown
+  // and required, and how the responsible party is framed (importer vs bottler).
+  // Form-state only — not part of the wire payload (see cleanApplication).
+  imported?: boolean;
   brandName?: string;
   classType?: string;
   alcoholContent?: string;

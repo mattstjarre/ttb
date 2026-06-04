@@ -53,7 +53,7 @@ export interface SampleApplication {
   id: string;
   name: string;
   beverageType: "distilled_spirits" | "wine" | "beer";
-  application: Record<string, string>;
+  application: Record<string, string | boolean>;
   images: string[];
   note: string;
   real: boolean;

@@ -3,7 +3,7 @@ export interface SampleApplication {
   id: string;
   name: string;
   beverageType: "distilled_spirits" | "wine" | "beer";
-  application: Record<string, string>;
+  application: Record<string, string | boolean>;
   images: string[];
   note: string;
   real: boolean;
@@ -126,6 +126,7 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "beverageType": "wine",
     "application": {
       "beverageType": "wine",
+      "imported": true,
       "brandName": "Aviana",
       "classType": "Cabernet Sauvignon",
       "alcoholContent": "13.5% Alc./Vol.",
@@ -145,6 +146,7 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "beverageType": "distilled_spirits",
     "application": {
       "beverageType": "distilled_spirits",
+      "imported": true,
       "brandName": "Kaiyō",
       "classType": "Whisky",
       "alcoholContent": "48% Alc./Vol.",
@@ -172,7 +174,7 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "images": [
       "/samples/real/diamore.jpg"
     ],
-    "note": "Real photo — back label only; ABV is on the front, so it's correctly flagged as missing.",
+    "note": "Real photo — application intentionally omits ABV, so it's held at the completeness gate until the agent supplies it.",
     "real": true
   },
   {
@@ -181,6 +183,7 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "beverageType": "wine",
     "application": {
       "beverageType": "wine",
+      "imported": true,
       "brandName": "Talma",
       "classType": "Garnacha",
       "alcoholContent": "13% Alc./Vol.",
@@ -200,6 +203,7 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "beverageType": "distilled_spirits",
     "application": {
       "beverageType": "distilled_spirits",
+      "imported": true,
       "brandName": "Espolòn",
       "classType": "Tequila Blanco",
       "alcoholContent": "40% Alc./Vol. (80 Proof)",

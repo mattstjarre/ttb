@@ -174,6 +174,37 @@ main { min-height: 60vh; padding: 36px 0 64px; }
 .field input:focus, .field select:focus { outline: 3px solid var(--gold); outline-offset: 0; border-color: var(--primary); }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
+/* Imported toggle */
+.toggle {
+  display: flex; align-items: center; gap: 9px; font-weight: 600 !important; color: var(--ink) !important;
+  min-height: 46px; padding: 0 2px; cursor: pointer; user-select: none;
+}
+.toggle input { width: 20px; height: 20px; flex: none; accent-color: var(--primary); cursor: pointer; }
+
+/* Numeric field with a unit suffix (ABV) */
+.suffixed { display: flex; align-items: stretch; }
+.suffixed input {
+  border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: none;
+}
+.suffixed .suffix {
+  display: flex; align-items: center; white-space: nowrap; padding: 0 12px;
+  background: var(--base-lightest); border: 1px solid #8a8a8a; border-left: none;
+  border-top-right-radius: var(--radius); border-bottom-right-radius: var(--radius);
+  font-size: 0.9rem; font-weight: 700; color: var(--ink-muted);
+}
+.suffixed.has-error input, .suffixed.has-error .suffix { border-color: var(--error-border); }
+
+/* The "Other…" free-text box revealed under a restricted select */
+.other-input { margin-top: 8px; }
+
+/* Per-field validation messages */
+.field-err { color: var(--error); font-size: 0.82rem; font-weight: 600; margin: 5px 0 0; }
+.field-note { color: var(--ink-muted); font-size: 0.8rem; margin: 5px 0 0; }
+
+.banner-note-err {
+  background: var(--error-bg); border-color: var(--error-border); color: #7a0606; font-weight: 600;
+}
+
 details.optional { margin-top: 4px; }
 details.optional > summary {
   cursor: pointer; font-weight: 700; color: var(--primary-dark); list-style: none;

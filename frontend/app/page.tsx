@@ -7,7 +7,7 @@ import Gate from "./components/Gate";
 import { verifyApplication } from "./lib/api";
 import { prepareImage } from "./lib/image";
 import { SAMPLE_APPLICATIONS, SampleApplication } from "./lib/samples";
-import { isProvidingApplication, missingRequired, FIELD_LABELS } from "./lib/requirements";
+import { isProvidingApplication, missingRequired, validationErrors, FIELD_LABELS } from "./lib/requirements";
 import type { Application, PreparedImage, VerifyResult } from "./lib/types";
 
 const BEV_LABEL: Record<string, string> = {
@@ -76,17 +76,22 @@ export default function Home() {
   function cleanApplication(a: Application): Application {
     const out: Application = {};
     for (const [k, v] of Object.entries(a)) {
-      if (k === "beverageType") continue;
+      if (k === "beverageType" || k === "imported") continue;
       if (typeof v === "string" && v.trim()) (out as Record<string, string>)[k] = v.trim();
     }
-    if (Object.keys(out).length) out.beverageType = a.beverageType;
+    if (Object.keys(out).length) {
+      out.beverageType = a.beverageType;
+      if (a.imported) out.imported = true; // drives importer-aware labels/reasons
+    }
     return out;
   }
 
-  // If the agent is providing an application, it must be complete before we
-  // spend a verification call. A blank application = regulatory-only (allowed).
-  const missing = isProvidingApplication(application) ? missingRequired(application) : [];
-  const incomplete = missing.length > 0;
+  // If the agent is providing an application, it must be complete and valid
+  // before we spend a verification call. A blank application = regulatory-only.
+  const providing = isProvidingApplication(application);
+  const missing = providing ? missingRequired(application) : [];
+  const invalid = providing ? validationErrors(application) : [];
+  const incomplete = missing.length > 0 || invalid.length > 0;
 
   async function onVerify() {
     if (!images.length || incomplete) return;
@@ -203,7 +208,12 @@ export default function Home() {
                 <button className="btn btn-primary btn-block" disabled={loading || incomplete} onClick={onVerify} type="button">
                   {loading ? "Verifying…" : "Verify against application"}
                 </button>
-                {incomplete && (
+                {invalid.length > 0 && (
+                  <div className="banner-note banner-note-err" style={{ marginTop: 12 }}>
+                    {invalid.join(" ")}
+                  </div>
+                )}
+                {missing.length > 0 && (
                   <div className="banner-note" style={{ marginTop: 12 }}>
                     Complete the application to verify — missing:{" "}
                     <b>{missing.map((k) => FIELD_LABELS[k]).join(", ")}</b>. Or clear the fields to check

@@ -172,6 +172,7 @@ export const REAL = [
     file: "aviana.jpg",
     application: {
       beverageType: "wine",
+      imported: true,
       brandName: "Aviana",
       classType: "Cabernet Sauvignon",
       alcoholContent: "13.5% Alc./Vol.",
@@ -188,6 +189,7 @@ export const REAL = [
     file: "kaiyo.jpg",
     application: {
       beverageType: "distilled_spirits",
+      imported: true,
       brandName: "Kaiyō",
       classType: "Whisky",
       alcoholContent: "48% Alc./Vol.",
@@ -209,7 +211,7 @@ export const REAL = [
       netContents: "750 mL",
       producerName: "Barton Distilling Company",
     },
-    note: "Real photo — back label only; ABV is on the front, so it's correctly flagged as missing.",
+    note: "Real photo — application intentionally omits ABV, so it's held at the completeness gate until the agent supplies it.",
   },
   {
     id: "talma",
@@ -218,6 +220,7 @@ export const REAL = [
     file: "talma.jpg",
     application: {
       beverageType: "wine",
+      imported: true,
       brandName: "Talma",
       classType: "Garnacha",
       alcoholContent: "13% Alc./Vol.",
@@ -234,6 +237,7 @@ export const REAL = [
     file: "espolon.jpg",
     application: {
       beverageType: "distilled_spirits",
+      imported: true,
       brandName: "Espolòn",
       classType: "Tequila Blanco",
       alcoholContent: "40% Alc./Vol. (80 Proof)",
