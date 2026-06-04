@@ -92,9 +92,29 @@ const BASE_APP = {
   producerName: "Old Tom Distillery",
 };
 
-function fixture(name, tests, svgOpts, groundTruth, application, expectOverall) {
-  return { name, tests, svg: labelSvg(svgOpts), groundTruth, application, expect: { overall: expectOverall } };
+// `meta` may carry escalation expectations for the cheap->smart hand-off scoring:
+//   escalate: { relevant: bool, expected: bool }
+function fixture(name, tests, svgOpts, groundTruth, application, expectOverall, meta = {}) {
+  return { name, tests, svg: labelSvg(svgOpts), groundTruth, application, expect: { overall: expectOverall }, ...meta };
 }
+
+// Wine / beer bases (reuse the same label generator; beverageType drives required-field rules).
+const WINE_BASE = {
+  brand: "VALLEY CREST",
+  classType: "Cabernet Sauvignon",
+  alc: "13.5% Alc./Vol.",
+  net: "750 mL",
+  producer: "Produced and bottled by Napa Cellars, Napa, California",
+  warning: GOOD_WARNING,
+};
+const BEER_BASE = {
+  brand: "RIVER BEND",
+  classType: "India Pale Ale",
+  alc: "6.5% Alc./Vol.",
+  net: "12 FL OZ",
+  producer: "Brewed and bottled by River Bend Brewing Co., Portland, Oregon",
+  warning: GOOD_WARNING,
+};
 
 const FIXTURES = [
   fixture(
@@ -114,8 +134,8 @@ const FIXTURES = [
     "pass"
   ),
   fixture(
-    "escalation-producer",
-    "Semantic judgment: label 'Old Tom Distillery Co.' vs application 'Old Tom Distillery Company' -> Haiku confirms equivalent",
+    "producer-near-miss",
+    "Producer 'Old Tom Distillery Co.' vs application 'Old Tom Distillery Company' -> equivalent (settled by containment, or by Haiku if the gate trips)",
     { ...BASE, producer: "Bottled by Old Tom Distillery Co., Bardstown, KY" },
     BASE_GT,
     { ...BASE_APP, producerName: "Old Tom Distillery Company" },
@@ -210,6 +230,56 @@ const FIXTURES = [
     },
     BASE_GT,
     BASE_APP,
+    "fail"
+  ),
+  // --- Beverage-type coverage (required-field rules differ by type) ---
+  fixture(
+    "wine-compliant",
+    "Wine label, fully compliant; ABV is recommended (not required) for wine",
+    WINE_BASE,
+    { brandName: "VALLEY CREST", classType: "Cabernet Sauvignon", abv: 13.5, netContents: "750 mL", warningPresent: true, warningHeadingAllCaps: true },
+    { beverageType: "wine", brandName: "Valley Crest", classType: "Cabernet Sauvignon", alcoholContent: "13.5%", netContents: "750 mL", producerName: "Napa Cellars" },
+    "pass"
+  ),
+  fixture(
+    "beer-compliant",
+    "Malt beverage label, fully compliant; net contents in fluid ounces, ABV not required",
+    BEER_BASE,
+    { brandName: "RIVER BEND", classType: "India Pale Ale", abv: 6.5, netContents: "12 FL OZ", warningPresent: true, warningHeadingAllCaps: true },
+    { beverageType: "beer", brandName: "River Bend", classType: "India Pale Ale", netContents: "12 FL OZ", producerName: "River Bend Brewing Co." },
+    "pass"
+  ),
+  // --- More warning-evasion + match failure modes ---
+  fixture(
+    "lowercase-warning-heading",
+    "Warning heading entirely lowercase -> fail (all-caps GOVERNMENT WARNING: required)",
+    { ...BASE, warning: { heading: "government warning:", body: WARNING_BODY, bold: true } },
+    { ...BASE_GT, warningHeadingAllCaps: false },
+    BASE_APP,
+    "fail"
+  ),
+  fixture(
+    "net-contents-mismatch",
+    "Application claims 1 L but label shows 750 mL -> match fail (volume differs)",
+    BASE,
+    BASE_GT,
+    { ...BASE_APP, netContents: "1 L" },
+    "fail"
+  ),
+  fixture(
+    "producer-soft-mismatch",
+    "Producer is a soft field: a different bottler -> review (warn), not a hard fail",
+    BASE,
+    BASE_GT,
+    { ...BASE_APP, producerName: "Eagle Ridge Distillery" },
+    "warn"
+  ),
+  fixture(
+    "class-mismatch-unambiguous",
+    "Bourbon vs Gin is unambiguous -> resolved deterministically as fail, NO model call needed",
+    BASE,
+    BASE_GT,
+    { ...BASE_APP, classType: "London Dry Gin" },
     "fail"
   ),
 ];

@@ -25,7 +25,7 @@
     "smoke": "node eval/smoke.js",
     "eval": "node eval/run.js",
     "eval:fetch-cola": "node eval/fetch-cola-samples.js",
-    "test": "node --test \"backend/verify/test/*.test.js\""
+    "test": "node --test \"backend/verify/test/*.test.js\" \"eval/*.test.js\""
   },
   "devDependencies": {
     "playwright": "^1.60.0",

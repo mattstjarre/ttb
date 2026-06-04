@@ -17,6 +17,15 @@ const sharp = require("sharp");
 const { verify } = require("../backend/verify/lib/verify");
 const { normalizedEqual } = require("../backend/verify/lib/normalize");
 const { FIXTURES } = require("./labels");
+const {
+  perFieldAccuracy,
+  confusionMatrix,
+  classMetrics,
+  binaryPR,
+  calibration,
+  escalationStats,
+} = require("./score");
+const { writeMarkdown } = require("./report");
 
 const OUT = path.join(__dirname, "output");
 const NOVA = "us.amazon.nova-lite-v1:0";
@@ -33,22 +42,25 @@ const C = { pass: "\x1b[32m", warn: "\x1b[33m", fail: "\x1b[31m", dim: "\x1b[90m
 const tag = (s) => `${C[s] || ""}${s.toUpperCase()}${C.reset}`;
 const pct = (n, d) => (d ? ((100 * n) / d).toFixed(1) + "%" : "n/a");
 
-// Score extracted fields against ground truth (only unambiguous fields).
+// Score extracted fields against ground truth (only unambiguous fields). Each
+// check carries the model's own confidence for that field so calibration can ask
+// whether a stated confidence matches observed accuracy.
 function scoreExtraction(fields, gt) {
   const checks = [];
-  const add = (name, ok) => checks.push({ name, ok: !!ok });
-  if (gt.brandName != null) add("brandName", normalizedEqual(fields?.brandName?.value, gt.brandName));
-  if (gt.classType != null) add("classType", normalizedEqual(fields?.classType?.value, gt.classType));
+  const add = (name, ok, conf) => checks.push({ name, ok: !!ok, conf: typeof conf === "number" ? conf : null });
+  const wConf = fields?.governmentWarning?.confidence;
+  if (gt.brandName != null) add("brandName", normalizedEqual(fields?.brandName?.value, gt.brandName), fields?.brandName?.confidence);
+  if (gt.classType != null) add("classType", normalizedEqual(fields?.classType?.value, gt.classType), fields?.classType?.confidence);
   if (gt.abv !== undefined) {
     // gt.abv === null means the label has NO ABV printed; the model must report
     // null (not hallucinate a value).
     const exAbv = fields?.alcoholContent?.abv;
-    add("abv", gt.abv === null ? exAbv == null : Number(exAbv) === gt.abv);
+    add("abv", gt.abv === null ? exAbv == null : Number(exAbv) === gt.abv, fields?.alcoholContent?.confidence);
   }
-  if (gt.netContents != null) add("netContents", normalizedEqual(fields?.netContents?.value, gt.netContents));
-  if (gt.warningPresent != null) add("warningPresent", Boolean(fields?.governmentWarning?.present) === gt.warningPresent);
+  if (gt.netContents != null) add("netContents", normalizedEqual(fields?.netContents?.value, gt.netContents), fields?.netContents?.confidence);
+  if (gt.warningPresent != null) add("warningPresent", Boolean(fields?.governmentWarning?.present) === gt.warningPresent, wConf);
   if (gt.warningHeadingAllCaps != null)
-    add("headingAllCaps", Boolean(fields?.governmentWarning?.headingAllCaps) === gt.warningHeadingAllCaps);
+    add("headingAllCaps", Boolean(fields?.governmentWarning?.headingAllCaps) === gt.warningHeadingAllCaps, wConf);
   return { correct: checks.filter((c) => c.ok).length, total: checks.length, checks };
 }
 
@@ -65,15 +77,32 @@ async function evalModel(modelId, fixtures, pngs) {
     cost = 0,
     latency = 0;
   const rows = [];
+  const checkSets = [];
+  const verdictPairs = [];
+  const warningSamples = [];
+  const calibrationSamples = [];
+  const escalationRows = [];
+
   for (const fx of fixtures) {
     const result = await verify(pngs[fx.name], "image/png", fx.application, { extractModel: modelId });
-    const ex = scoreExtraction(result.extraction.fields, fx.groundTruth);
+    const fields = result.extraction.fields;
+    const ex = scoreExtraction(fields, fx.groundTruth);
     const verdictOk = result.overall === fx.expect.overall;
+    const escalated = (result.escalations?.length || 0) > 0;
     fieldCorrect += ex.correct;
     fieldTotal += ex.total;
     if (verdictOk) verdictHits++;
     cost += result.usage.totalCostUsd;
     latency += result.latencyMs;
+
+    checkSets.push(ex.checks);
+    verdictPairs.push({ expected: fx.expect.overall, got: result.overall });
+    if (fx.groundTruth.warningPresent != null) {
+      warningSamples.push({ predicted: Boolean(fields?.governmentWarning?.present), actual: fx.groundTruth.warningPresent });
+    }
+    for (const c of ex.checks) if (c.conf != null) calibrationSamples.push({ confidence: c.conf, correct: c.ok });
+    escalationRows.push({ escalated, verdictOk });
+
     rows.push({
       name: fx.name,
       expected: fx.expect.overall,
@@ -86,6 +115,16 @@ async function evalModel(modelId, fixtures, pngs) {
       tests: fx.tests,
     });
   }
+
+  const confusion = confusionMatrix(verdictPairs);
+  const analytics = {
+    perField: perFieldAccuracy(checkSets),
+    verdict: { confusion, classMetrics: classMetrics(confusion.matrix) },
+    warning: binaryPR(warningSamples),
+    calibration: calibration(calibrationSamples),
+    escalation: escalationStats(escalationRows),
+  };
+
   return {
     model: modelId,
     rows,
@@ -96,6 +135,7 @@ async function evalModel(modelId, fixtures, pngs) {
     avgLatency: latency / fixtures.length,
     avgCost: cost / fixtures.length,
     totalCost: cost,
+    analytics,
   };
 }
 
@@ -120,29 +160,101 @@ function printRun(summary) {
   );
 }
 
+function printAnalytics(a) {
+  // Per-field extraction accuracy
+  console.log(`\n  ${C.b}Per-field extraction accuracy${C.reset}`);
+  for (const [field, s] of Object.entries(a.perField)) {
+    if (field === "__overall") continue;
+    console.log(`    ${field.padEnd(16)} ${pct(s.correct, s.total).padStart(7)}  ${C.dim}(${s.correct}/${s.total})${C.reset}`);
+  }
+
+  // Verdict confusion matrix
+  const { confusion, classMetrics: cm } = a.verdict;
+  const cls = confusion.classes;
+  console.log(`\n  ${C.b}Verdict confusion${C.reset} ${C.dim}(rows = expected, cols = predicted)${C.reset}`);
+  console.log(`    ${"".padEnd(8)}${cls.map((c) => c.padStart(6)).join("")}`);
+  for (const e of cls) {
+    console.log(`    ${e.padEnd(8)}${cls.map((g) => String(confusion.matrix[e][g]).padStart(6)).join("")}`);
+  }
+  console.log(`    ${C.dim}macro-F1 ${cm.macroF1 != null ? cm.macroF1.toFixed(3) : "n/a"}${C.reset}`);
+
+  // Warning detection
+  const w = a.warning;
+  console.log(
+    `\n  ${C.b}Gov-warning detection${C.reset}  precision ${fmt(w.precision)}  recall ${fmt(w.recall)}  F1 ${fmt(w.f1)}  ${C.dim}(tp${w.tp} fp${w.fp} fn${w.fn} tn${w.tn})${C.reset}`
+  );
+
+  // Calibration
+  const cal = a.calibration;
+  console.log(`\n  ${C.b}Confidence calibration${C.reset}  ECE ${cal.ece.toFixed(3)}  ${C.dim}(n=${cal.n}; lower is better)${C.reset}`);
+  for (const b of cal.bins) {
+    if (!b.n) continue;
+    console.log(
+      `    conf ${b.lo.toFixed(1)}–${b.hi.toFixed(1)}  n=${String(b.n).padStart(3)}  avg-conf ${b.avgConfidence.toFixed(2)}  acc ${b.accuracy.toFixed(2)}`
+    );
+  }
+
+  // Escalation
+  const e = a.escalation;
+  console.log(
+    `\n  ${C.b}Escalation${C.reset}  fired ${e.fired}/${e.total}  judgment-accuracy ${fmt(e.judgmentAccuracy)}  resolved-in-code ${e.resolvedInCode != null ? (100 * e.resolvedInCode).toFixed(0) + "%" : "n/a"}`
+  );
+}
+
+const fmt = (x) => (x == null ? "n/a" : x.toFixed(3));
+
+// Real-photo mode. If a `labels.json` is present in the directory it is treated as
+// hand-labeled ground truth and the run is SCORED exactly like the synthetic set
+// (per-field accuracy, verdict, calibration). Without it, the run is qualitative —
+// verdict + flags only — which is the honest default for unlabeled photos.
+//
+// labels.json shape:  { "front.jpg": { groundTruth: {...}, application: {...}|null,
+//                                       expect: { overall: "pass"|"warn"|"fail" } }, ... }
 async function runDir(dir, modelId) {
-  const files = fs
-    .readdirSync(dir)
-    .filter((f) => /\.(png|jpe?g|webp)$/i.test(f));
+  const files = fs.readdirSync(dir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f));
   if (!files.length) {
     console.log(`No images found in ${dir}`);
     return;
   }
-  console.log(`\n${C.b}Real images${C.reset} (${files.length}) from ${dir} — verdict only, no ground truth\n`);
-  let cost = 0;
-  for (const f of files) {
-    const bytes = fs.readFileSync(path.join(dir, f));
-    const mime = f.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
-    try {
-      const result = await verify(bytes, mime, null, { extractModel: modelId });
-      cost += result.usage.totalCostUsd;
-      const flags = result.fields.filter((x) => x.status !== "pass").map((x) => x.label);
-      console.log(`  ${tag(result.overall)}  ${f}  ${C.dim}${flags.length ? flags.join(", ") : "no issues"} [${result.latencyMs}ms]${C.reset}`);
-    } catch (e) {
-      console.log(`  ${C.fail}ERROR${C.reset} ${f}: ${e.message}`);
+
+  const labelsPath = path.join(dir, "labels.json");
+  const labels = fs.existsSync(labelsPath) ? JSON.parse(fs.readFileSync(labelsPath, "utf8")) : null;
+
+  if (!labels) {
+    console.log(`\n${C.b}Real images${C.reset} (${files.length}) from ${dir} — verdict only, no ground truth`);
+    console.log(`${C.dim}  (drop a labels.json beside the images to score per-field accuracy)${C.reset}\n`);
+    let cost = 0;
+    for (const f of files) {
+      const bytes = fs.readFileSync(path.join(dir, f));
+      const mime = f.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+      try {
+        const result = await verify(bytes, mime, null, { extractModel: modelId });
+        cost += result.usage.totalCostUsd;
+        const flags = result.fields.filter((x) => x.status !== "pass").map((x) => x.label);
+        console.log(`  ${tag(result.overall)}  ${f}  ${C.dim}${flags.length ? flags.join(", ") : "no issues"} [${result.latencyMs}ms]${C.reset}`);
+      } catch (e) {
+        console.log(`  ${C.fail}ERROR${C.reset} ${f}: ${e.message}`);
+      }
     }
+    console.log(`\n  Total cost: $${cost.toFixed(5)}`);
+    return;
   }
-  console.log(`\n  Total cost: $${cost.toFixed(5)}`);
+
+  // Scored real-photo run — reuse the synthetic-set machinery by faking pngs.
+  const labeled = files.filter((f) => labels[f]);
+  console.log(`\n${C.b}Real images (scored)${C.reset} — ${labeled.length}/${files.length} hand-labeled in ${dir}\n`);
+  const pngs = {};
+  const fixtures = labeled.map((f) => {
+    pngs[f] = fs.readFileSync(path.join(dir, f));
+    const e = labels[f];
+    return { name: f, tests: e.tests || "real photo", groundTruth: e.groundTruth || {}, application: e.application || null, expect: e.expect || { overall: null }, ...(e.escalate ? { escalate: e.escalate } : {}) };
+  });
+  const summary = await evalModel(modelId, fixtures, pngs);
+  printRun(summary);
+  printAnalytics(summary.analytics);
+  fs.writeFileSync(path.join(OUT, "eval-report-real.json"), JSON.stringify(summary, null, 2));
+  writeMarkdown(path.join(OUT, "eval-report-real.md"), { single: summary, fixtures: fixtures.length });
+  console.log(`\n${C.dim}Scored real-photo report -> eval/output/eval-report-real.md${C.reset}`);
 }
 
 async function main() {
@@ -163,9 +275,11 @@ async function main() {
     const nova = await evalModel(NOVA, fixtures, pngs);
     console.log(`${C.b}Nova Lite${C.reset}`);
     printRun(nova);
+    printAnalytics(nova.analytics);
     const haiku = await evalModel(HAIKU, fixtures, pngs);
     console.log(`\n${C.b}Claude Haiku${C.reset}`);
     printRun(haiku);
+    printAnalytics(haiku.analytics);
 
     console.log(`\n${C.b}Comparison${C.reset}`);
     console.log(`  ${"".padEnd(14)} ${"verdict".padEnd(10)} ${"fields".padEnd(10)} ${"avg cost".padEnd(11)} avg latency`);
@@ -178,14 +292,17 @@ async function main() {
     const costX = (haiku.avgCost / nova.avgCost).toFixed(0);
     console.log(`\n  ${C.dim}Haiku costs ~${costX}x more per label. Use Nova Lite by default; escalate only when needed.${C.reset}`);
     fs.writeFileSync(path.join(OUT, "eval-report.json"), JSON.stringify({ nova, haiku }, null, 2));
+    writeMarkdown(path.join(OUT, "eval-report.md"), { nova, haiku, fixtures: fixtures.length });
   } else {
     const modelId = opt("--model", NOVA);
     console.log(`\n${C.b}EVAL${C.reset} — ${modelId} on ${fixtures.length} synthetic labels\n`);
     const summary = await evalModel(modelId, fixtures, pngs);
     printRun(summary);
+    printAnalytics(summary.analytics);
     fs.writeFileSync(path.join(OUT, "eval-report.json"), JSON.stringify(summary, null, 2));
+    writeMarkdown(path.join(OUT, "eval-report.md"), { single: summary, fixtures: fixtures.length });
   }
-  console.log(`\n${C.dim}Report written to eval/output/eval-report.json${C.reset}`);
+  console.log(`\n${C.dim}Reports written to eval/output/eval-report.json + eval-report.md${C.reset}`);
 }
 
 main().catch((err) => {
