@@ -14,23 +14,15 @@ const { requirementsFor, FIELD_LABELS } = require("./lib/rules");
 const { getAuthContext, loadGuestCode, capExhausted, recordGuestUsage, redeemGuest } = require("./shared/auth");
 const { writeEvent } = require("./shared/audit");
 const { createBatch, getBatch } = require("./lib/store");
+const { corsHeaders } = require("./lib/cors");
 
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "").split(",").filter(Boolean);
 const AUTH_MODE = process.env.AUTH_MODE || "open";
 const UPLOADS_BUCKET = process.env.UPLOADS_BUCKET;
 const BATCH_QUEUE_URL = process.env.BATCH_QUEUE_URL;
 
-function corsHeaders(origin) {
-  const allow = ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0] || "*";
-  return {
-    "Access-Control-Allow-Origin": allow,
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Content-Type": "application/json",
-  };
-}
 function respond(statusCode, body, origin) {
-  return { statusCode, headers: corsHeaders(origin), body: JSON.stringify(body) };
+  return { statusCode, headers: corsHeaders(ALLOWED_ORIGINS, origin), body: JSON.stringify(body) };
 }
 
 exports.handler = async (event) => {
