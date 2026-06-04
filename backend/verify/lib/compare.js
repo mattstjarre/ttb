@@ -55,6 +55,41 @@ function parseAbv(str) {
   return null;
 }
 
+// Parse a net-contents string to milliliters so "0.75 L", "750 mL", "75 cL" and
+// "12 FL OZ" all compare numerically. A bare number is assumed to be mL (the
+// common case, e.g. "750").
+function parseVolumeMl(str) {
+  if (str == null) return null;
+  const s = String(str).toLowerCase().replace(/,/g, "");
+  const m = s.match(/(\d+(?:\.\d+)?)\s*(ml|milliliters?|millilitres?|cl|l|liters?|litres?|fl\.?\s*oz|fluid\s*ounces?|oz)\b/);
+  if (m) {
+    const n = parseFloat(m[1]);
+    const u = m[2].replace(/[\s.]/g, "");
+    if (u === "ml" || u.startsWith("millilit")) return n;
+    if (u === "cl") return n * 10;
+    if (u === "l" || u.startsWith("lit")) return n * 1000;
+    if (u.startsWith("floz") || u.startsWith("fluidounce") || u === "oz") return n * 29.5735;
+  }
+  const bare = s.match(/^\s*(\d+(?:\.\d+)?)\s*$/);
+  return bare ? parseFloat(bare[1]) : null;
+}
+
+// Country aliases (keys are normalizeText'd: lowercase, no accents).
+const COUNTRY_ALIASES = {
+  us: "united states", usa: "united states", "united states of america": "united states", america: "united states",
+  uk: "united kingdom", "great britain": "united kingdom", britain: "united kingdom", england: "united kingdom", gb: "united kingdom",
+  mx: "mexico", mex: "mexico",
+  fr: "france", de: "germany", deutschland: "germany", it: "italy", italia: "italy",
+  es: "spain", espana: "spain", jp: "japan", nippon: "japan", ca: "canada",
+  au: "australia", nz: "new zealand", ar: "argentina", cl: "chile", pt: "portugal",
+  nl: "netherlands", holland: "netherlands", ru: "russia", br: "brazil", ie: "ireland",
+};
+
+function canonicalCountry(str) {
+  let s = normalizeText(str).replace(/^(product of|produced in|made in|distilled in|bottled in)\s+/i, "").trim();
+  return COUNTRY_ALIASES[s] || s;
+}
+
 // --- Match dimension: label vs application ---------------------------------
 function compareMatch(fields, application) {
   if (!application) return [];
@@ -65,6 +100,10 @@ function compareMatch(fields, application) {
     const { value: extracted, confidence } = extractedValue(fields, key);
     if (key === "alcoholContent") {
       results.push(judgeAlcohol(extracted, expected, confidence, fields?.alcoholContent?.abv));
+    } else if (key === "netContents") {
+      results.push(judgeNetContents(extracted, expected, confidence));
+    } else if (key === "countryOfOrigin") {
+      results.push(judgeCountry(extracted, expected, confidence));
     } else {
       results.push(judgeField(key, extracted, expected, confidence));
     }
@@ -89,6 +128,39 @@ function judgeAlcohol(extracted, expected, confidence, abvField) {
   }
   // Couldn't parse a number from both — fall back to text comparison.
   return judgeField("alcoholContent", extracted, expected, confidence);
+}
+
+// Net contents compared by VOLUME (mL), so "0.75 L", "750ml" and "12 FL OZ"/
+// "355 mL" match without exact-string formatting.
+function judgeNetContents(extracted, expected, confidence) {
+  const base = { field: "netContents", label: FIELD_LABELS.netContents, dimension: "match", extracted, expected, confidence };
+  if (extracted == null) {
+    return { ...base, status: "fail", reason: `Net contents expected "${expected}" but not found on label` };
+  }
+  const a = parseVolumeMl(extracted);
+  const b = parseVolumeMl(expected);
+  if (a != null && b != null) {
+    if (Math.abs(a - b) <= Math.max(1, b * 0.02)) {
+      return { ...base, status: "pass", reason: `Net contents matches (${Math.round(b)} mL)` };
+    }
+    return { ...base, status: "fail", reason: `${extracted} does not match application "${expected}"` };
+  }
+  return judgeField("netContents", extracted, expected, confidence);
+}
+
+// Country compared after alias normalization, so "MX"/"Mexico"/"Product of
+// Mexico" all agree. Country is a soft field — a mismatch is flagged for review.
+function judgeCountry(extracted, expected, confidence) {
+  const base = { field: "countryOfOrigin", label: FIELD_LABELS.countryOfOrigin, dimension: "match", extracted, expected, confidence };
+  if (extracted == null) {
+    return { ...base, status: "warn", reason: `Country of origin "${expected}" claimed but not found on label — please verify` };
+  }
+  const a = canonicalCountry(extracted);
+  const b = canonicalCountry(expected);
+  if (a === b || (a.length > 2 && b.length > 2 && (a.includes(b) || b.includes(a)))) {
+    return { ...base, status: "pass", reason: "Country of origin matches" };
+  }
+  return { ...base, status: "warn", reason: `Differs from claimed "${expected}" — please verify` };
 }
 
 function judgeField(key, extracted, expected, confidence) {
@@ -195,4 +267,4 @@ function reg(field, status, reason, extracted) {
   return { field, label: FIELD_LABELS[field] || field, dimension: "regulatory", status, reason, extracted };
 }
 
-module.exports = { compareMatch, compareRegulatory, applyConfidence, judgeField, parseAbv, ESCALATE_FLOOR, LOW_CONFIDENCE };
+module.exports = { compareMatch, compareRegulatory, applyConfidence, judgeField, parseAbv, parseVolumeMl, canonicalCountry, ESCALATE_FLOOR, LOW_CONFIDENCE };

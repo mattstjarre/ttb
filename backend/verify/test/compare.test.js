@@ -2,7 +2,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert");
-const { compareMatch, compareRegulatory, parseAbv } = require("../lib/compare");
+const { compareMatch, compareRegulatory, parseAbv, parseVolumeMl, canonicalCountry } = require("../lib/compare");
 
 const field = (value, extra = {}) => ({ value, confidence: 0.9, ...extra });
 const one = (fields, app) => compareMatch(fields, app)[0];
@@ -22,6 +22,23 @@ test("ABV matches NUMERICALLY despite different formatting (the reported bug)", 
 test("ABV genuine mismatch fails", () => {
   const fields = { alcoholContent: field("40% Alc./Vol.", { abv: 40 }) };
   assert.equal(one(fields, { alcoholContent: "45%" }).status, "fail");
+});
+
+test("net contents matches by VOLUME across units (forgetting/changing the unit)", () => {
+  assert.equal(parseVolumeMl("750 mL"), 750);
+  assert.ok(Math.abs(parseVolumeMl("0.75 L") - 750) < 0.01);
+  assert.ok(Math.abs(parseVolumeMl("12 FL OZ") - 354.882) < 0.1);
+  assert.equal(one({ netContents: field("750 mL") }, { netContents: "0.75 L" }).status, "pass");
+  assert.equal(one({ netContents: field("355 mL") }, { netContents: "12 FL OZ" }).status, "pass");
+  assert.equal(one({ netContents: field("750 mL") }, { netContents: "1 L" }).status, "fail");
+});
+
+test("country matches across aliases/codes (Mexico == MX, USA == United States)", () => {
+  assert.equal(canonicalCountry("MX"), "mexico");
+  assert.equal(canonicalCountry("Product of Mexico"), "mexico");
+  assert.equal(canonicalCountry("USA"), "united states");
+  assert.equal(one({ countryOfOrigin: field("Mexico") }, { countryOfOrigin: "MX" }).status, "pass");
+  assert.equal(one({ countryOfOrigin: field("Product of France") }, { countryOfOrigin: "France" }).status, "pass");
 });
 
 test("brand: case/punctuation normalization passes (STONE'S THROW)", () => {

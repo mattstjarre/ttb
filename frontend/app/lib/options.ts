@@ -1,0 +1,116 @@
+// Curated typeahead suggestions for the application form. These are common TTB
+// class/type designations, countries, and fill sizes — NOT an exhaustive list,
+// and the fields stay free-text (a datalist suggests, it doesn't restrict), so
+// unusual values can still be entered.
+
+export const CLASS_TYPES: Record<string, string[]> = {
+  distilled_spirits: [
+    "Kentucky Straight Bourbon Whiskey",
+    "Straight Bourbon Whiskey",
+    "Bourbon Whiskey",
+    "Tennessee Whiskey",
+    "Straight Rye Whiskey",
+    "Rye Whiskey",
+    "Single Malt Scotch Whisky",
+    "Blended Scotch Whisky",
+    "Irish Whiskey",
+    "Canadian Whisky",
+    "Japanese Whisky",
+    "Whisky",
+    "Vodka",
+    "London Dry Gin",
+    "Gin",
+    "Tequila Blanco",
+    "Tequila Reposado",
+    "Tequila Añejo",
+    "Tequila",
+    "Mezcal",
+    "White Rum",
+    "Aged Rum",
+    "Spiced Rum",
+    "Rum",
+    "Brandy",
+    "Cognac",
+    "Amaretto",
+    "Liqueur",
+  ],
+  wine: [
+    "Cabernet Sauvignon",
+    "Merlot",
+    "Pinot Noir",
+    "Zinfandel",
+    "Syrah",
+    "Malbec",
+    "Garnacha",
+    "Red Wine",
+    "Chardonnay",
+    "Sauvignon Blanc",
+    "Pinot Grigio",
+    "Riesling",
+    "White Wine",
+    "Rosé Wine",
+    "Sparkling Wine",
+    "Champagne",
+    "Port",
+    "Sherry",
+  ],
+  beer: [
+    "India Pale Ale",
+    "Pale Ale",
+    "Lager",
+    "Pilsner",
+    "Amber Ale",
+    "Stout",
+    "Porter",
+    "Wheat Beer",
+    "Hefeweizen",
+    "Sour Ale",
+    "Malt Beverage",
+    "Ale",
+  ],
+};
+
+export const COUNTRIES = [
+  "USA",
+  "France",
+  "Italy",
+  "Spain",
+  "Mexico",
+  "Japan",
+  "Scotland",
+  "Ireland",
+  "United Kingdom",
+  "Canada",
+  "Germany",
+  "Australia",
+  "New Zealand",
+  "Argentina",
+  "Chile",
+  "Portugal",
+  "Netherlands",
+  "Russia",
+  "Brazil",
+];
+
+export const NET_CONTENTS = [
+  "50 mL",
+  "100 mL",
+  "200 mL",
+  "375 mL",
+  "500 mL",
+  "700 mL",
+  "750 mL",
+  "1 L",
+  "1.5 L",
+  "1.75 L",
+  "355 mL",
+  "12 FL OZ",
+  "16 FL OZ",
+];
+
+export function optionsFor(key: string, beverageType?: string): string[] | null {
+  if (key === "classType") return CLASS_TYPES[beverageType || "distilled_spirits"] || CLASS_TYPES.distilled_spirits;
+  if (key === "countryOfOrigin") return COUNTRIES;
+  if (key === "netContents") return NET_CONTENTS;
+  return null;
+}

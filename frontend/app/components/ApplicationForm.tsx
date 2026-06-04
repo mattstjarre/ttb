@@ -2,6 +2,7 @@
 
 import type { Application } from "../lib/types";
 import { requiredFor } from "../lib/requirements";
+import { optionsFor } from "../lib/options";
 
 const FIELDS: Array<{ key: keyof Application; label: string; placeholder: string }> = [
   { key: "brandName", label: "Brand name", placeholder: "e.g. Old Tom Distillery" },
@@ -44,21 +45,34 @@ export default function ApplicationForm({
         </select>
       </div>
 
-      {FIELDS.map((f) => (
-        <div className="field" key={f.key}>
-          <label htmlFor={f.key}>
-            {f.label}
-            {required.has(f.key) && <span className="req"> *</span>}
-          </label>
-          <input
-            id={f.key}
-            type="text"
-            placeholder={f.placeholder}
-            value={(value[f.key] as string) || ""}
-            onChange={(e) => set(f.key, e.target.value)}
-          />
-        </div>
-      ))}
+      {FIELDS.map((f) => {
+        const opts = optionsFor(f.key, value.beverageType);
+        const listId = opts ? `dl-${f.key}` : undefined;
+        return (
+          <div className="field" key={f.key}>
+            <label htmlFor={f.key}>
+              {f.label}
+              {required.has(f.key) && <span className="req"> *</span>}
+            </label>
+            <input
+              id={f.key}
+              type="text"
+              placeholder={f.placeholder}
+              value={(value[f.key] as string) || ""}
+              onChange={(e) => set(f.key, e.target.value)}
+              list={listId}
+              autoComplete="off"
+            />
+            {opts && (
+              <datalist id={listId}>
+                {opts.map((o) => (
+                  <option key={o} value={o} />
+                ))}
+              </datalist>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
