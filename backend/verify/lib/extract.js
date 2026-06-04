@@ -37,6 +37,11 @@ const INSTRUCTIONS = `Extract the following from the label image and respond wit
 
 Rules:
 - "value" is the literal printed text. Use null (not "") when a field is absent.
+- Assign each value to the CORRECT field. Never put one field's information into another, and never
+  reuse the same text for two different fields.
+- brandName is the product's DISTINCT BRAND NAME only — not the class/type designation, the beverage
+  type, the country, or the producer/importer/distillery name. If no distinct brand name is visibly
+  printed on this image, return null for brandName (do not substitute the class/type or maker).
 - For classType, capture the COMPLETE class/type designation as printed. For wine that means the
   varietal/type AND any appellation together (e.g. "Cabernet Sauvignon, Vin de France"); for spirits
   the full class (e.g. "Kentucky Straight Bourbon Whiskey", "Tequila Blanco").

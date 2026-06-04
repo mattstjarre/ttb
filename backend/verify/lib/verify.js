@@ -8,6 +8,7 @@
 const { extract } = require("./extract");
 const { compareMatch, compareRegulatory, applyConfidence } = require("./compare");
 const { judgeEquivalence } = require("./escalate");
+const { normalizedEqual } = require("./normalize");
 
 function rollup(fields) {
   if (fields.some((f) => f.status === "fail")) return "fail";
@@ -76,6 +77,13 @@ function mergeFields(fieldsList) {
   merged.governmentWarning = w || fieldsList.map((f) => f?.governmentWarning).find(Boolean) || { present: false };
   if (wIdx >= 0) sources.governmentWarning = wIdx;
 
+  // Misassignment guard: a brand that's identical to the class/type designation
+  // is the class stuffed into the brand slot (not a real brand) — drop it so it
+  // can't satisfy the "brand present" check while failing the application match.
+  if (merged.brandName?.value && merged.classType?.value && normalizedEqual(merged.brandName.value, merged.classType.value)) {
+    merged.brandName = { value: null, confidence: 0 };
+  }
+
   merged.beverageTypeGuess = fieldsList.map((f) => f?.beverageTypeGuess).find((b) => b && b !== "unknown") || "unknown";
 
   const quals = fieldsList.map((f) => f?.imageQuality).filter(Boolean);
@@ -128,7 +136,7 @@ async function verifyApplication(images, application = null, opts = {}) {
     (fields.beverageTypeGuess && fields.beverageTypeGuess !== "unknown" ? fields.beverageTypeGuess : "distilled_spirits");
 
   let matchResults = compareMatch(fields, application);
-  const regulatoryResults = compareRegulatory(fields, beverageType);
+  const regulatoryResults = compareRegulatory(fields, beverageType, application);
 
   const escalations = [];
   if (escalateEnabled) {

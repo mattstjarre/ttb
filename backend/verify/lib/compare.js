@@ -138,9 +138,21 @@ function applyConfidence(result) {
   return result;
 }
 
+function claimedKeys(application) {
+  if (!application) return new Set();
+  return new Set(
+    Object.keys(application).filter((k) => k !== "beverageType" && application[k] != null && String(application[k]).trim())
+  );
+}
+
 // --- Regulatory dimension: label vs TTB rules ------------------------------
-function compareRegulatory(fields, beverageType) {
+// Required elements the application CLAIMS are verified by the match dimension,
+// so we don't also report them here (that double-report can contradict itself,
+// e.g. brand "present" while the match fails). We check the warning (always) and
+// any required/recommended element the application did not claim.
+function compareRegulatory(fields, beverageType, application) {
   const results = [];
+  const claimed = claimedKeys(application);
 
   // Government warning — presence, exact wording, all-caps heading, bold.
   const w = evaluateWarning(fields?.governmentWarning);
@@ -157,9 +169,11 @@ function compareRegulatory(fields, beverageType) {
     results.push(reg("governmentWarning", "pass", "Present, exact, all-caps, and bold", w.extractedText));
   }
 
-  // Required-fields-present per beverage type.
+  // Required-fields-present per beverage type — only those the application did
+  // NOT claim (claimed ones are covered by the match dimension above).
   const reqs = requirementsFor(beverageType);
   for (const key of reqs.required) {
+    if (claimed.has(key)) continue;
     const { value } = extractedValue(fields, key);
     if (value == null) {
       results.push(reg(key, "fail", `Required element missing for ${beverageType.replace("_", " ")}`, null));
@@ -168,6 +182,7 @@ function compareRegulatory(fields, beverageType) {
     }
   }
   for (const key of reqs.recommended || []) {
+    if (claimed.has(key)) continue;
     const { value } = extractedValue(fields, key);
     if (value == null) {
       results.push(reg(key, "warn", `Usually required; verify whether an exception applies`, null));

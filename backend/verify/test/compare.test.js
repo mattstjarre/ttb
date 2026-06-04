@@ -69,6 +69,25 @@ test("regulatory: missing warning AND missing required ABV both fail for spirits
   assert.equal(res.find((r) => r.field === "alcoholContent").status, "fail");
 });
 
+test("regulatory does NOT re-report a field the application claims (no contradiction)", () => {
+  const { CANONICAL_WARNING } = require("../lib/rules");
+  // Model misread the brand (put the class in it); application claims a real brand.
+  const fields = {
+    brandName: field("Tequila Blanco"),
+    classType: field("Tequila Blanco"),
+    alcoholContent: field("40% Alc./Vol.", { abv: 40 }),
+    netContents: field("750 mL"),
+    producerName: field("Some Distillery"),
+    governmentWarning: { present: true, text: CANONICAL_WARNING, headingAllCaps: true, appearsBold: true },
+  };
+  const app = { beverageType: "distilled_spirits", brandName: "Espolon", classType: "Tequila Blanco", alcoholContent: "40%", netContents: "750 mL", producerName: "Some Distillery" };
+  const reg = compareRegulatory(fields, "distilled_spirits", app);
+  // Brand is verified by the match dimension, so it must NOT appear in regulatory.
+  assert.equal(reg.filter((r) => r.field === "brandName").length, 0);
+  // The warning is always a regulatory check.
+  assert.ok(reg.some((r) => r.field === "governmentWarning"));
+});
+
 test("regulatory: complete compliant spirits label passes", () => {
   const { CANONICAL_WARNING } = require("../lib/rules");
   const fields = {
