@@ -7,6 +7,7 @@ import Gate from "./components/Gate";
 import { verifyApplication } from "./lib/api";
 import { prepareImage } from "./lib/image";
 import { SAMPLE_APPLICATIONS, SampleApplication } from "./lib/samples";
+import { isProvidingApplication, missingRequired, FIELD_LABELS } from "./lib/requirements";
 import type { Application, PreparedImage, VerifyResult } from "./lib/types";
 
 const BEV_LABEL: Record<string, string> = {
@@ -82,8 +83,13 @@ export default function Home() {
     return out;
   }
 
+  // If the agent is providing an application, it must be complete before we
+  // spend a verification call. A blank application = regulatory-only (allowed).
+  const missing = isProvidingApplication(application) ? missingRequired(application) : [];
+  const incomplete = missing.length > 0;
+
   async function onVerify() {
-    if (!images.length) return;
+    if (!images.length || incomplete) return;
     setLoading(true);
     setError("");
     setResult(null);
@@ -194,9 +200,16 @@ export default function Home() {
                 <ApplicationForm value={application} onChange={setApplication} />
 
                 <div style={{ height: 18 }} />
-                <button className="btn btn-primary btn-block" disabled={loading} onClick={onVerify} type="button">
+                <button className="btn btn-primary btn-block" disabled={loading || incomplete} onClick={onVerify} type="button">
                   {loading ? "Verifying…" : "Verify against application"}
                 </button>
+                {incomplete && (
+                  <div className="banner-note" style={{ marginTop: 12 }}>
+                    Complete the application to verify — missing:{" "}
+                    <b>{missing.map((k) => FIELD_LABELS[k]).join(", ")}</b>. Or clear the fields to check
+                    TTB requirements only.
+                  </div>
+                )}
                 {error && (
                   <div className="error-box" style={{ marginTop: 16 }}>
                     {error}

@@ -1,6 +1,7 @@
 "use client";
 
 import type { Application } from "../lib/types";
+import { requiredFor } from "../lib/requirements";
 
 const FIELDS: Array<{ key: keyof Application; label: string; placeholder: string }> = [
   { key: "brandName", label: "Brand name", placeholder: "e.g. Old Tom Distillery" },
@@ -19,13 +20,15 @@ export default function ApplicationForm({
   onChange: (v: Application) => void;
 }) {
   const set = (key: keyof Application, v: string) => onChange({ ...value, [key]: v });
+  const required = new Set<string>(requiredFor(value.beverageType));
 
   return (
     <div>
       <div className="fields-head">Claimed values</div>
       <p className="hint">
-        What the applicant claimed on the application. The label is checked against these. Leave
-        blank to check TTB labeling requirements only.
+        What the applicant claimed on the application. The label is checked against these.{" "}
+        <span className="req">*</span> required for a complete application; leave all blank to check
+        TTB labeling requirements only.
       </p>
 
       <div className="field">
@@ -43,7 +46,10 @@ export default function ApplicationForm({
 
       {FIELDS.map((f) => (
         <div className="field" key={f.key}>
-          <label htmlFor={f.key}>{f.label}</label>
+          <label htmlFor={f.key}>
+            {f.label}
+            {required.has(f.key) && <span className="req"> *</span>}
+          </label>
           <input
             id={f.key}
             type="text"

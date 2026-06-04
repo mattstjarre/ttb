@@ -10,6 +10,7 @@
 
 const crypto = require("crypto");
 const { verifyApplication } = require("./lib/verify");
+const { requirementsFor, FIELD_LABELS } = require("./lib/rules");
 const { getAuthContext, loadGuestCode, capExhausted, recordGuestUsage, redeemGuest } = require("./shared/auth");
 const { writeEvent } = require("./shared/audit");
 const { createBatch, getBatch } = require("./lib/store");
@@ -91,6 +92,23 @@ async function handleVerify(event, origin, auth) {
     imageList = [{ bytes: Buffer.from(imageBase64, "base64"), mimeType }];
   } else {
     return respond(400, { error: "Provide images[] or imageBase64" }, origin);
+  }
+
+  // If an application is provided it must be COMPLETE — reject before spending a
+  // Bedrock call (and a guest's token budget) on an incomplete submission.
+  // A null/empty application means regulatory-only, which is allowed.
+  if (application && typeof application === "object") {
+    const MATCH = ["brandName", "classType", "alcoholContent", "netContents", "producerName", "producerAddress", "countryOfOrigin"];
+    const anyFilled = MATCH.some((k) => String(application[k] ?? "").trim());
+    if (anyFilled) {
+      const missing = requirementsFor(application.beverageType || "distilled_spirits").required.filter(
+        (k) => !String(application[k] ?? "").trim()
+      );
+      if (missing.length) {
+        const labels = missing.map((k) => FIELD_LABELS[k] || k).join(", ");
+        return respond(400, { error: `Application is incomplete — missing required field(s): ${labels}` }, origin);
+      }
+    }
   }
 
   // Guest token-cap pre-check.
