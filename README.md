@@ -5,8 +5,7 @@ labeling requirements. Built as a take-home prototype: a standalone, single-purp
 app that an agent can use to check a label image in a few seconds — and to batch-check
 hundreds at once.
 
-> **Status:** scaffolding in progress. Setup/run instructions below are filled in as the
-> corresponding pieces land.
+**Live demo:** https://ttb.stjarre.com
 
 ---
 
@@ -56,7 +55,7 @@ built for this prototype — is in [`docs/production-considerations.md`](docs/pr
 | Backend | AWS Lambda (Node.js 24, JavaScript) |
 | Batch | S3 → SQS → concurrency-capped worker Lambdas |
 | Frontend | Next.js 16 (React 19), static export |
-| Hosting | S3 + CloudFront |
+| Hosting | Private S3 + CloudFront (OAC, security-headers policy: HSTS/CSP/nosniff/frame/referrer) |
 | Data | DynamoDB (results / batch jobs), short-TTL |
 
 ```
@@ -120,19 +119,29 @@ syncs to S3, and invalidates CloudFront.
 ## Testing & evaluation
 
 ```bash
-npm run test    # unit tests — deterministic logic (normalize/compare/rules). No Bedrock, <1s.
+npm run test    # unit tests — deterministic logic + eval scoring math. No Bedrock, <1s.
 npm run smoke   # 2 synthetic labels through the full pipeline (compliant + broken). Needs Bedrock.
-npm run eval    # 13 ground-truthed synthetic labels; scores extraction + verdict accuracy.
-npm run eval -- --bakeoff   # Nova Lite vs Claude Haiku comparison.
+npm run eval    # 19 ground-truthed synthetic labels; five-axis scoring. Needs Bedrock.
+npm run eval -- --bakeoff   # Nova Lite vs Claude Haiku, scored on every axis.
 ```
 
-- **Unit tests** (`backend/verify/test/`) cover the judgment cases (STONE'S THROW family),
-  warning-evasion detection (title-case / partial / reworded / missing), required-field logic,
-  numeric ABV matching, and class/type containment — all free and CI-friendly.
-- **Eval harness** (`eval/`) scores extraction accuracy and verdict correctness against ground
-  truth, with a Nova-vs-Haiku bake-off and a `--dir` mode for real public COLA images. The
-  fixtures include regression cases for issues found in hands-on testing (ABV hallucination on
-  unlabeled bottles; over-strict class/type matching).
+- **Unit tests** (`backend/verify/test/` + `eval/`) cover the judgment cases (STONE'S THROW family),
+  warning-evasion detection (title-case / lowercase / partial / reworded / missing), required-field
+  logic, numeric ABV matching, class/type containment, brand/class misassignment, the CORS
+  fail-closed rule, and the eval scoring math itself — all free and CI-friendly (53 tests).
+- **Eval harness** (`eval/`) scores **per-field extraction accuracy, a pass/warn/fail confusion
+  matrix, Government-Warning precision/recall, confidence calibration (ECE), and escalation
+  correctness**, with a Nova-vs-Haiku bake-off and a `--dir` mode that scores real photos when
+  hand-labeled ground truth is supplied. Methodology and current numbers (Nova Lite **100%/100%**,
+  macro-F1 1.000) are in [`docs/evaluation.md`](docs/evaluation.md).
+
+## Security & accessibility
+
+Treated as requirements, not polish (both are explicit in the brief). Private S3 + CloudFront OAC,
+a CSP/HSTS security-headers policy, fail-closed CORS, and bounded client requests; skip link,
+keyboard focus rings, ARIA-wired forms, and scoped tables on a USWDS-derived high-contrast UI.
+Details in [`docs/approach.md`](docs/approach.md) §8 and
+[`docs/production-considerations.md`](docs/production-considerations.md).
 
 ## License
 

@@ -62,17 +62,25 @@ run inside **Amazon Bedrock with no outbound calls** to third-party AI endpoints
 for the agency's locked-down network (the brief notes their firewall blocked the prior vendor's ML
 endpoints) and it keeps everything in one AWS account.
 
-The eval harness (`npm run eval`) backs the choice with numbers. On the synthetic set
-(`npm run eval -- --bakeoff`):
+The eval harness (`npm run eval`) backs the choice with numbers, scored on five axes —
+per-field extraction accuracy, a `pass/warn/fail` confusion matrix, warning-detection
+precision/recall, confidence calibration (ECE), and escalation correctness. Full
+methodology and results are in [`evaluation.md`](evaluation.md). On the 19-fixture
+synthetic set (`npm run eval -- --bakeoff`):
 
-| Extractor | Verdict accuracy | Field extraction | Avg cost / label | Avg latency |
-|---|---|---|---|---|
-| **Nova Lite** | 100% | 100% | **$0.0003** | 2.9s |
-| Claude Haiku | 100% | 100% | $0.0039 (~13×) | 3.9s |
+| Extractor | Verdict accuracy | Field extraction | Macro-F1 | Avg cost / label | Avg latency |
+|---|---|---|---|---|---|
+| **Nova Lite** | **100%** (19/19) | **100%** | 1.000 | **$0.0003** | 3.1s |
+| Claude Haiku | 89.5% (17/19) | 99.1% | 0.825 | $0.0046 (~15×) | 3.8s |
 
-Nova Lite matches Haiku's accuracy here at ~1/13th the cost and lower latency — so it is the
-default, with Haiku held in reserve for genuinely ambiguous cases (and as an optional
-"high-accuracy re-check" toggle). Dedicated OCR (Textract / Mistral OCR / Azure DI) was rejected:
+Crucially, expanding the fixture set from the original 13 to 19 (adding wine/beer, more
+warning-evasion modes, and a glare case) *separated* the models: Claude Haiku misread the
+brand under glare and that one extraction error cascaded into two wrong verdicts, while
+Nova Lite read all 19 cleanly. So the cheap, fast default extractor is also the more robust
+one here, at ~1/15th the cost — Haiku is held in reserve for genuinely ambiguous matches
+(and as an optional "high-accuracy re-check" toggle). 89% of labels are resolved entirely
+in deterministic code; escalation fired on only the ambiguous ~11% and every verdict it
+produced was correct. Dedicated OCR (Textract / Mistral OCR / Azure DI) was rejected:
 it returns unstructured text with no field semantics and weak bold/format detection, so it would
 need an LLM mapping step anyway — at which point a single cheap VLM call is simpler, more robust on
 imperfect photos, and roughly the same price.
@@ -124,10 +132,15 @@ enabled).
 
 ## 7. Limitations and trade-offs
 
-- **The eval set is synthetic and clean.** Nova Lite and Haiku tie at 100% here; on degraded real
-  photography (glare, angle, stylized fonts) they would likely separate — which is exactly what the
-  escalation path and the optional high-accuracy toggle are for. A real-image spot-check
-  (`fetch-cola-samples.js` + `--dir`) is included; it has no ground truth, so it is qualitative.
+- **The eval set is synthetic and clean.** 19 ground-truthed fixtures scored on five axes
+  (per-field accuracy, verdict confusion matrix, warning precision/recall, calibration/ECE,
+  escalation correctness) — see [`evaluation.md`](evaluation.md). Even on clean art the expanded
+  set already separates the models (Haiku misreads a glare-obscured brand; Nova Lite does not).
+  On heavily degraded real photography the gap would widen further — which is what the escalation
+  path and the optional high-accuracy toggle are for. The harness also **scores real photos when
+  hand-labeled ground truth is supplied** (`--dir` + a `labels.json`); without labels it runs
+  qualitatively (verdict + flags). A curated, hand-labeled real-photo set is the clear next
+  investment, and the scoring path for it already exists.
 - **Hardened against issues found in hands-on testing.** Two real failure modes were fixed and
   regression-tested: the model hallucinating an ABV when none is printed (now forbidden in the
   extraction prompt; the model returns null), and over-strict class/type matching (now numeric for
@@ -140,4 +153,26 @@ enabled).
 - Out of scope by design (documented, not built): standards-of-fill, type-size/placement point
   rules, appellation/varietal logic, and any COLA integration.
 - Platform authentication (magic-link/Google + guest token caps) is wired separately from the core
-  app; the deployed prototype runs in open mode for evaluation.
+  app; a standalone deploy (no shared tables) runs in open mode for a fresh evaluator account.
+
+## 8. Security and accessibility hardening
+
+Cybersecurity-by-design and a "my 73-year-old mother could use it" usability bar are both
+explicit in the brief, so they are treated as requirements, not polish:
+
+- **Hosting is locked down.** The S3 origin bucket blocks *all* public access and is reachable
+  only by CloudFront via Origin Access Control (OAC) with a least-privilege bucket policy; the
+  bucket also denies non-TLS access. Every response carries a security-header policy — HSTS,
+  a restrictive Content-Security-Policy, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  and a strict referrer policy. (Verified live with `curl -I https://ttb.stjarre.com`.)
+- **CORS fails closed.** When an allow-list is configured the API never reflects a wildcard
+  `Access-Control-Allow-Origin`; an unknown origin receives a concrete allowed origin (so the
+  browser blocks it) with `Vary: Origin`. Unit-tested in `backend/verify/test/cors.test.js`.
+- **The client never hangs.** Every API call is bounded by an `AbortController` timeout that
+  surfaces a friendly, actionable message instead of an indefinite spinner.
+- **Accessibility.** Skip-to-content link, visible `:focus-visible` keyboard rings on every
+  interactive surface, `aria-current` on navigation, `aria-invalid`/`aria-describedby`/
+  `aria-required` wiring on form fields, a real `role="progressbar"`, scoped table headers, and
+  `role="alert"` on errors — on top of the existing USWDS-derived high-contrast palette, 52px hit
+  targets, and 16px mobile type. The batch screen has a cancel control and a client-side 300-label
+  ceiling (with the async pipeline as the documented path for larger peak-season dumps).
