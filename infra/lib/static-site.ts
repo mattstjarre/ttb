@@ -24,10 +24,39 @@ export interface StaticSiteProps {
 }
 
 /**
- * S3 (website) + CloudFront, optionally fronted by a Route53 alias on a custom
- * domain. Static-export SPA hosting: 404/403 fall back to index.html for
- * client-side routing. Adapted from the stjarre platform's StaticSite construct,
- * with the custom domain made optional for standalone deploys.
+ * Content-Security-Policy for the static SPA. Deliberately tight:
+ * - no plugins/objects, no framing, locked base-uri and form-action;
+ * - scripts/styles are first-party (Next static export inlines a small bootstrap
+ *   script and next/font injects a style tag, hence 'unsafe-inline' on those two);
+ * - images allow data:/blob: for client-side label previews (canvas/object URLs);
+ * - connect-src allows https: so the SPA can reach the API Gateway endpoint;
+ * - worker-src allows blob: for the bundled pdf.js worker.
+ */
+const CSP = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline'",
+  "worker-src 'self' blob:",
+  "connect-src 'self' https:",
+  "manifest-src 'self'",
+].join("; ");
+
+/**
+ * Private S3 origin + CloudFront with Origin Access Control (OAC), a security-
+ * headers response policy, and SPA routing. Hardened over the platform's original
+ * public-website-bucket construct:
+ *   - the bucket blocks ALL public access; only CloudFront (via OAC) can read it;
+ *   - HSTS, CSP, X-Content-Type-Options, frame + referrer policies on every response;
+ *   - a CloudFront viewer function maps directory paths to their static index.html
+ *     (the REST origin has no website-style auto-index) while preserving /guest/{code}
+ *     deep links, which share one client-rendered shell.
+ * 403/404 from the origin fall back to index.html (200) for client-side routes.
  */
 export class StaticSite extends Construct {
   public readonly bucket: s3.Bucket;
@@ -36,48 +65,70 @@ export class StaticSite extends Construct {
 
   constructor(scope: Construct, id: string, props: StaticSiteProps) {
     super(scope, id);
-    const stack = cdk.Stack.of(this);
 
-    // Serve the guest SPA page for /guest/{code} deep links. Without this, S3
-    // 404s on the unknown key and CloudFront's error fallback serves the home
-    // page instead — so the guest code never gets redeemed. The guest page
-    // reads the code from the path client-side.
-    const guestRewrite = new cloudfront.Function(this, "GuestRewrite", {
+    // Private bucket — no public access, no website endpoint. CloudFront reaches it
+    // through OAC with a least-privilege bucket policy added automatically below.
+    this.bucket = new s3.Bucket(this, "Bucket", {
+      bucketName: props.bucketName,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      enforceSSL: true,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+
+    // The REST (OAC) origin does not auto-serve index.html for "directory" URLs the
+    // way an S3 website endpoint does. This viewer-request function restores that:
+    // it appends index.html to trailing-slash / extensionless paths, and routes every
+    // /guest/{code} deep link to the single guest shell (the code is read client-side).
+    const routerFn = new cloudfront.Function(this, "Router", {
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       code: cloudfront.FunctionCode.fromInline(`
         function handler(event) {
           var request = event.request;
           var uri = request.uri;
-          if (uri.indexOf('/guest/') === 0 && uri !== '/guest/' && uri.indexOf('.') === -1) {
+          // Guest deep links all render from one shell; the code is parsed in the browser.
+          if (uri.indexOf('/guest/') === 0 && uri.indexOf('.') === -1) {
             request.uri = '/guest/index.html';
+            return request;
+          }
+          var lastSlash = uri.lastIndexOf('/');
+          var lastDot = uri.lastIndexOf('.');
+          var hasExtension = lastDot > lastSlash;
+          if (uri.charAt(uri.length - 1) === '/') {
+            request.uri = uri + 'index.html';
+          } else if (!hasExtension) {
+            request.uri = uri + '/index.html';
           }
           return request;
         }
       `),
     });
 
-    this.bucket = new s3.Bucket(this, "Bucket", {
-      bucketName: props.bucketName,
-      publicReadAccess: true,
-      blockPublicAccess: new s3.BlockPublicAccess({
-        blockPublicAcls: false,
-        ignorePublicAcls: false,
-        blockPublicPolicy: false,
-        restrictPublicBuckets: false,
-      }),
-      websiteIndexDocument: "index.html",
-      websiteErrorDocument: "index.html",
-      removalPolicy: cdk.RemovalPolicy.DESTROY,
-      autoDeleteObjects: true,
+    const securityHeaders = new cloudfront.ResponseHeadersPolicy(this, "SecurityHeaders", {
+      comment: "TTB static site security headers",
+      securityHeadersBehavior: {
+        strictTransportSecurity: {
+          accessControlMaxAge: cdk.Duration.days(730),
+          includeSubdomains: true,
+          preload: false, // conservative on a shared parent domain (stjarre.com)
+          override: true,
+        },
+        contentTypeOptions: { override: true },
+        frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
+        referrerPolicy: {
+          referrerPolicy: cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
+          override: true,
+        },
+        contentSecurityPolicy: { contentSecurityPolicy: CSP, override: true },
+      },
     });
 
     this.distribution = new cloudfront.Distribution(this, "Distribution", {
       defaultBehavior: {
-        origin: new origins.HttpOrigin(
-          `${this.bucket.bucketName}.s3-website-${stack.region}.amazonaws.com`,
-          { protocolPolicy: cloudfront.OriginProtocolPolicy.HTTP_ONLY }
-        ),
+        origin: origins.S3BucketOrigin.withOriginAccessControl(this.bucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        responseHeadersPolicy: securityHeaders,
         cachePolicy: new cloudfront.CachePolicy(this, "CachePolicy", {
           defaultTtl: cdk.Duration.seconds(0),
           minTtl: cdk.Duration.seconds(0),
@@ -86,10 +137,11 @@ export class StaticSite extends Construct {
           enableAcceptEncodingBrotli: true,
         }),
         functionAssociations: [
-          { function: guestRewrite, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
+          { function: routerFn, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST },
         ],
       },
       defaultRootObject: "index.html",
+      minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
       errorResponses: [
         { httpStatus: 404, responseHttpStatus: 200, responsePagePath: "/index.html", ttl: cdk.Duration.seconds(0) },
         { httpStatus: 403, responseHttpStatus: 200, responsePagePath: "/index.html", ttl: cdk.Duration.seconds(0) },
