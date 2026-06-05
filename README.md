@@ -5,9 +5,9 @@ labeling requirements. Built as a take-home prototype: a standalone, single-purp
 app that an agent can use to check a label image in a few seconds — and to batch-check
 hundreds at once.
 
-**Live demo (reviewers):** **https://ttb.stjarre.com/guest/ttb-de7d6b17** — opens a
-capped guest session, no sign-in required. (The bare `https://ttb.stjarre.com` is
-access-gated; the guest link is the reviewer entry point.)
+**Live demo:** https://ttb.stjarre.com — sign-in gated. Evaluators are sent a no-sign-in
+**guest link** directly; it opens a capped session. The link is intentionally kept out of
+this public README so the shared token budget isn't drained before reviewers use it.
 
 ---
 
@@ -137,7 +137,8 @@ The same npm scripts the job runs (`cdk deploy …`, `node scripts/deploy-fronte
 `npm run seed:tool` for the one-time tool registration) remain available for local/standalone
 use, but production deploys go through the workflow.
 
-**Live demo:** https://ttb.stjarre.com/guest/ttb-de7d6b17 (capped guest session — no sign-in)
+**Live demo:** https://ttb.stjarre.com — evaluators receive a no-sign-in guest link separately
+(kept out of this public repo).
 
 ## Testing & evaluation
 
