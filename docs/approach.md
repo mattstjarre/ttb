@@ -110,8 +110,8 @@ enabled).
 
 - **The brief provides no application schema**, only a label-field example and the TTB required-
   elements list. We defined a minimal application object (brand, class/type, alcohol content, net
-  contents, producer, country of origin, beverage type) standing in for the COLA form data — all
-  public label fields, no permittee PII.
+  contents, producer name + address, country of origin, beverage type) standing in for the COLA
+  form data — all public label fields, no permittee PII.
 - **The unit of work is an *application*, not a loose image.** The UI has the agent *pull up an
   application* — its claimed fields and label artwork bundled together (a set of realistic sample
   applications, or upload-your-own) — mirroring how a real COLA application arrives, rather than
@@ -150,8 +150,11 @@ enabled).
 - **PDF handling renders the first page only.**
 - The result UI shows extracted vs expected values, not bounding-box overlays on the image
   (a noted enhancement).
-- Out of scope by design (documented, not built): standards-of-fill, type-size/placement point
-  rules, appellation/varietal logic, and any COLA integration.
+- Net contents is validated against the **authorized standards of fill** (27 CFR 5.203 / 4.72)
+  for spirits and wine — a label bottled in a non-authorized size is flagged for review (a soft
+  warn, since the sizes have been partly deregulated). Malt beverages are exempt.
+- Out of scope by design (documented, not built): type-size/placement point rules,
+  appellation/varietal logic, ABV class-minimum checks, and any COLA integration.
 - Platform authentication (magic-link/Google + guest token caps) is wired separately from the core
   app; a standalone deploy (no shared tables) runs in open mode for a fresh evaluator account.
 

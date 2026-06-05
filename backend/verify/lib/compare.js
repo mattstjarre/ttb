@@ -9,7 +9,7 @@
 // can escalate just those to a model.
 
 const { normalizeText, normalizedEqual, similarity } = require("./normalize");
-const { evaluateWarning, requirementsFor, FIELD_LABELS } = require("./rules");
+const { evaluateWarning, requirementsFor, FIELD_LABELS, STANDARDS_OF_FILL_ML } = require("./rules");
 
 const LOW_CONFIDENCE = 0.5; // below this, downgrade a pass to warn (human glance)
 const ESCALATE_FLOOR = 0.55; // mismatches more similar than this are worth a model judgment
@@ -295,6 +295,24 @@ function compareRegulatory(fields, beverageType, application) {
     const { value } = extractedValue(fields, key);
     if (value == null) {
       results.push(reg(key, "warn", `Usually required; verify whether an exception applies`, null));
+    }
+  }
+
+  // Standard of fill (spirits/wine; malt beverages are exempt). This is independent
+  // of the match dimension: it asks whether the LABEL's net contents is a legally
+  // authorized container size, not whether it equals the application's claim. The
+  // sizes have been partly deregulated, so a non-authorized size is a soft flag for
+  // an agent (warn), not an automatic rejection.
+  const fills = STANDARDS_OF_FILL_ML[beverageType];
+  const ncVal = extractedValue(fields, "netContents").value;
+  if (fills && ncVal != null) {
+    const ml = parseVolumeMl(ncVal);
+    if (ml == null) {
+      results.push(reg("standardOfFill", "warn", `Couldn't read "${ncVal}" as a volume to check standards of fill`, ncVal, "Standard of fill"));
+    } else if (fills.some((f) => Math.abs(f - ml) <= Math.max(1, f * 0.02))) {
+      results.push(reg("standardOfFill", "pass", `${Math.round(ml)} mL is an authorized standard of fill`, ncVal, "Standard of fill"));
+    } else {
+      results.push(reg("standardOfFill", "warn", `${ncVal} is not a standard authorized fill size for ${beverageType.replace("_", " ")} — verify`, ncVal, "Standard of fill"));
     }
   }
   return results;

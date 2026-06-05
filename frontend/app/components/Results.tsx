@@ -108,7 +108,11 @@ export default function Results({ result }: { result: VerifyResult }) {
       )}
 
       <Group title="Application match" desc="label vs. claimed values" items={result.dimensions.match} />
-      <Group title="TTB requirements" desc="label vs. federal labeling rules" items={result.dimensions.regulatory} />
+      <Group
+        title="TTB labeling checks"
+        desc="Government Warning, required elements & standards of fill — not a full compliance review"
+        items={result.dimensions.regulatory}
+      />
 
       {warning?.text && (
         <div className="result-group">

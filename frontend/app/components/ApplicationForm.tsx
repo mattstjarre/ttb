@@ -217,11 +217,25 @@ export default function ApplicationForm({
         <input
           id={`${uid}-producer`}
           type="text"
-          placeholder={value.imported ? "e.g. Park Street Imports, Miami FL" : "e.g. Old Tom Distillery, Bardstown KY"}
+          placeholder={value.imported ? "e.g. Park Street Imports" : "e.g. Old Tom Distillery"}
           value={value.producerName || ""}
           aria-required={required.has("producerName") || undefined}
           onChange={(e) => set("producerName", e.target.value)}
         />
+      </div>
+
+      <div className="field">
+        <label htmlFor={`${uid}-producer-addr`}>
+          {value.imported ? "Importer address" : "Bottler / producer address"}
+        </label>
+        <input
+          id={`${uid}-producer-addr`}
+          type="text"
+          placeholder="e.g. Bardstown, KY"
+          value={value.producerAddress || ""}
+          onChange={(e) => set("producerAddress", e.target.value)}
+        />
+        <p className="field-note">Optional — cross-checked against the address on the label when provided.</p>
       </div>
 
       {value.imported && (

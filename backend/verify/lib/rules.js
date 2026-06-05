@@ -36,6 +36,14 @@ const REQUIRED_FIELDS = {
   },
 };
 
+// Authorized standards of fill in mL (27 CFR 5.203 distilled spirits / 4.72 wine),
+// reflecting the metric sizes including TTB's 2020 additions. Malt beverages are
+// exempt (no entry). Used to flag a label bottled in a non-authorized size.
+const STANDARDS_OF_FILL_ML = {
+  distilled_spirits: [50, 100, 200, 375, 500, 700, 750, 900, 1000, 1750],
+  wine: [50, 100, 187, 200, 250, 355, 375, 500, 750, 1000, 1500, 3000],
+};
+
 const FIELD_LABELS = {
   brandName: "Brand name",
   classType: "Class/type designation",
@@ -116,6 +124,7 @@ function isClassTypeOnly(str) {
 module.exports = {
   CANONICAL_WARNING,
   REQUIRED_FIELDS,
+  STANDARDS_OF_FILL_ML,
   FIELD_LABELS,
   evaluateWarning,
   requirementsFor,
