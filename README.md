@@ -5,7 +5,9 @@ labeling requirements. Built as a take-home prototype: a standalone, single-purp
 app that an agent can use to check a label image in a few seconds — and to batch-check
 hundreds at once.
 
-**Live demo:** https://ttb.stjarre.com
+**Live demo (reviewers):** **https://ttb.stjarre.com/guest/ttb-de7d6b17** — opens a
+capped guest session, no sign-in required. (The bare `https://ttb.stjarre.com` is
+access-gated; the guest link is the reviewer entry point.)
 
 ---
 
@@ -30,6 +32,16 @@ the ones needing a human rise to the top, with a cleared/needs-review summary an
 
 The functional spec, read straight from the brief, is in
 [`docs/requirements.md`](docs/requirements.md).
+
+## Screenshots
+
+| 1. Pull up an application | 2. Application + label | 3. Verified result |
+|---|---|---|
+| ![Pick a sample application or upload your own](docs/screenshots/01-pull-up-application.png) | ![Structured claimed-values form beside the label artwork](docs/screenshots/02-review.png) | ![Per-field pass/warn/fail with a recommended decision](docs/screenshots/03-result.png) |
+
+The reviewer pulls up an application — label artwork plus the claimed values — and gets a
+recommended decision (*approve / agent review / return for correction*) with a per-field
+breakdown of label-vs-application match and TTB requirements, in ~3 seconds.
 
 ## Why these choices (short version)
 
@@ -114,7 +126,7 @@ npm run seed:tool   # register the "Label Verification" tool (one-time)
 `deploy:frontend` reads `infra/cdk-outputs.json`, builds the SPA against the deployed API,
 syncs to S3, and invalidates CloudFront.
 
-**Live demo:** https://ttb.stjarre.com
+**Live demo:** https://ttb.stjarre.com/guest/ttb-de7d6b17 (capped guest session — no sign-in)
 
 ## Testing & evaluation
 
