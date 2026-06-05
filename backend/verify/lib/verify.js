@@ -18,7 +18,7 @@ function rollup(fields) {
 }
 
 const CORE_FIELDS = ["brandName", "classType", "alcoholContent", "netContents", "producerName"];
-const SCALAR_FIELDS = [...CORE_FIELDS, "importerName", "producerAddress", "countryOfOrigin"];
+const SCALAR_FIELDS = [...CORE_FIELDS, "importerName", "producerAddress", "importerAddress", "countryOfOrigin"];
 
 function unreadableResult(started, model, message, extraction) {
   return {
