@@ -8,6 +8,7 @@
 
 const { verify } = require("./lib/verify");
 const { putBatchItemResult } = require("./lib/store");
+const { logger } = require("./shared/log");
 
 const UPLOADS_BUCKET = process.env.UPLOADS_BUCKET;
 
@@ -21,13 +22,23 @@ async function getImage(key) {
 exports.handler = async (event) => {
   const failures = [];
   for (const record of event.Records || []) {
+    // Trace each label by its SQS message id; the batch/key tie it to the job.
+    const log = logger(record.messageId);
     try {
       const msg = JSON.parse(record.body);
-      const imageBytes = await getImage(msg.key);
-      const result = await verify(imageBytes, msg.mimeType || "image/png", msg.application || null);
+      const bytes = await getImage(msg.key);
+      const result = await verify(bytes, msg.mimeType || "image/png", msg.application || null);
       await putBatchItemResult(msg.batchId, msg.key, result);
+      log.info("batch_item_complete", {
+        batchId: msg.batchId,
+        key: msg.key,
+        overall: result.overall,
+        latencyMs: result.latencyMs,
+        costUsd: result.usage?.totalCostUsd,
+      });
     } catch (err) {
-      console.error("batch item failed:", record.messageId, err.message);
+      // Reported back to SQS so it can retry, then DLQ after maxReceiveCount.
+      log.error("batch_item_failed", { message: err.message });
       failures.push({ itemIdentifier: record.messageId });
     }
   }

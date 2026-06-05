@@ -29,24 +29,13 @@ Production, handling real COLA data, would need:
   sensitive.
 - **Production:** retention driven by policy, not UX; explicit deletion workflows; legal hold.
 
-## Security posture (what the prototype already does)
+## Security posture
 
-Security was treated as a build requirement, not a production deferral. The prototype ships with:
-
-- **Private origin + OAC.** The frontend S3 bucket blocks all public access and is readable only
-  by CloudFront through Origin Access Control with a least-privilege bucket policy; non-TLS access
-  is denied at the bucket. There is no public website endpoint.
-- **Security headers on every response** — HSTS (2-year max-age, `includeSubDomains`), a restrictive
-  Content-Security-Policy (`default-src 'self'`, no framing, locked `base-uri`/`form-action`,
-  `object-src 'none'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and a strict
-  referrer policy. Set via a CloudFront response-headers policy.
-- **CORS that fails closed** — a configured allow-list is never widened to `*`; an unknown origin is
-  refused a usable `Access-Control-Allow-Origin` (unit-tested).
-- **Locked-down uploads** — the label-image bucket is block-all-public with a 7-day lifecycle; the
-  results table carries a short TTL. Least-privilege IAM scopes each Lambda to exactly the Bedrock
-  model ARNs, table, queue, and bucket it needs.
-
-What a production rollout would add on top:
+The prototype is hardened, not merely functional — private S3 + CloudFront OAC, a CSP/HSTS
+security-headers policy, fail-closed CORS, a block-all-public upload bucket with a 7-day
+lifecycle, and least-privilege IAM scoping each Lambda to exactly the resources it needs. The
+full "what's done and why" list lives in [`approach.md`](approach.md) §8; this section covers
+what a **production** rollout would add on top:
 
 - **AWS WAF** in front of CloudFront/API Gateway (rate limiting, bot/abuse rules, geo controls).
 - A **nonce- or hash-based CSP** to drop `'unsafe-inline'` for scripts/styles (the static export
