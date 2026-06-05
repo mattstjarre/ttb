@@ -31,6 +31,8 @@ export const FIELD_LABELS: Record<string, string> = {
 const filled = (v: unknown) => typeof v === "string" && v.trim().length > 0;
 
 // Numeric ABV parsed from the form value ("45%" -> 45). Null when not a number.
+// Used by ApplicationForm to flag an out-of-range percentage inline (a non-blocking
+// hint — verification is never gated on it).
 export function parseAbvPct(v?: string): number | null {
   if (!filled(v)) return null;
   const m = String(v).match(/\d+(?:\.\d+)?/);
@@ -52,14 +54,3 @@ export function missingRequired(a: Application): (keyof Application)[] {
   return requiredFor(a).filter((k) => !filled(a[k] as string));
 }
 
-// Hard validation errors that must be fixed before verifying (vs. soft hints,
-// which only nudge). Kept deliberately narrow — structure is enforced at entry,
-// so the only thing left to reject is an out-of-range alcohol percentage.
-export function validationErrors(a: Application): string[] {
-  const errs: string[] = [];
-  const abv = parseAbvPct(a.alcoholContent);
-  if (abv != null && (abv <= 0 || abv > 100)) {
-    errs.push("Alcohol content must be between 0% and 100%.");
-  }
-  return errs;
-}

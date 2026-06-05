@@ -7,7 +7,7 @@ import Gate from "./components/Gate";
 import { verifyApplication } from "./lib/api";
 import { prepareImage } from "./lib/image";
 import { SAMPLE_APPLICATIONS, SampleApplication } from "./lib/samples";
-import { isProvidingApplication, missingRequired, validationErrors, FIELD_LABELS } from "./lib/requirements";
+import { isProvidingApplication, missingRequired, FIELD_LABELS } from "./lib/requirements";
 import type { Application, PreparedImage, VerifyResult } from "./lib/types";
 
 const BEV_LABEL: Record<string, string> = {
@@ -86,15 +86,16 @@ export default function Home() {
     return out;
   }
 
-  // If the agent is providing an application, it must be complete and valid
-  // before we spend a verification call. A blank application = regulatory-only.
-  const providing = isProvidingApplication(application);
-  const missing = providing ? missingRequired(application) : [];
-  const invalid = providing ? validationErrors(application) : [];
-  const incomplete = missing.length > 0 || invalid.length > 0;
+  // One review, always. The TTB-requirements check runs on every label; the match
+  // dimension covers whatever claimed values are present. So there is no mode to
+  // pick and nothing to gate on — a blank application checks requirements only, a
+  // partial one also matches the fields that are filled. When the agent has started
+  // an application but left required fields blank, that is surfaced as a finding
+  // (those fields "won't be matched"), not as a blocked button.
+  const unmatched = isProvidingApplication(application) ? missingRequired(application) : [];
 
   async function onVerify() {
-    if (!images.length || incomplete) return;
+    if (!images.length) return;
     setLoading(true);
     setError("");
     setResult(null);
@@ -205,19 +206,14 @@ export default function Home() {
                 <ApplicationForm value={application} onChange={setApplication} />
 
                 <div style={{ height: 18 }} />
-                <button className="btn btn-primary btn-block" disabled={loading || incomplete} onClick={onVerify} type="button">
-                  {loading ? "Verifying…" : "Verify against application"}
+                <button className="btn btn-primary btn-block" disabled={loading} onClick={onVerify} type="button">
+                  {loading ? "Verifying…" : "Verify this label"}
                 </button>
-                {invalid.length > 0 && (
-                  <div className="banner-note banner-note-err" style={{ marginTop: 12 }}>
-                    {invalid.join(" ")}
-                  </div>
-                )}
-                {missing.length > 0 && (
+                {unmatched.length > 0 && (
                   <div className="banner-note" style={{ marginTop: 12 }}>
-                    Complete the application to verify — missing:{" "}
-                    <b>{missing.map((k) => FIELD_LABELS[k]).join(", ")}</b>. Or clear the fields to check
-                    TTB requirements only.
+                    These claimed fields are blank, so they won&rsquo;t be matched:{" "}
+                    <b>{unmatched.map((k) => FIELD_LABELS[k]).join(", ")}</b>. The label is still checked
+                    against all TTB labeling requirements.
                   </div>
                 )}
                 {error && (
@@ -231,7 +227,7 @@ export default function Home() {
                 {!result && !loading && (
                   <div className="loading" style={{ color: "var(--ink-muted)" }}>
                     <div style={{ fontSize: "2.4rem" }} aria-hidden>📋</div>
-                    <div>Press &ldquo;Verify&rdquo; to check this application.</div>
+                    <div>Press &ldquo;Verify this label&rdquo; to check it against TTB requirements — and any claimed values you&rsquo;ve entered.</div>
                   </div>
                 )}
                 {loading && (
