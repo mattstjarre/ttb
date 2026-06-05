@@ -2,7 +2,7 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert");
-const { compareMatch, compareRegulatory, parseAbv, parseVolumeMl, canonicalCountry } = require("../lib/compare");
+const { compareMatch, compareRegulatory, parseAbv, parseVolumeMl, canonicalCountry, sanitizeAlcohol } = require("../lib/compare");
 
 const field = (value, extra = {}) => ({ value, confidence: 0.9, ...extra });
 const one = (fields, app) => compareMatch(fields, app)[0];
@@ -22,6 +22,34 @@ test("ABV matches NUMERICALLY despite different formatting (the reported bug)", 
 test("ABV genuine mismatch fails", () => {
   const fields = { alcoholContent: field("40% Alc./Vol.", { abv: 40 }) };
   assert.equal(one(fields, { alcoholContent: "45%" }).status, "fail");
+});
+
+test("sanitizeAlcohol: a volume mistaken for ABV is dropped (so it reads 'not on the label')", () => {
+  const net = field("750 mL");
+  // model put the net contents / a container size in the alcohol field
+  assert.equal(sanitizeAlcohol(field("750 mL", { abv: 750 }), net).value, null);
+  assert.equal(sanitizeAlcohol(field("75 cL", { abv: 75 }), net).value, null);
+  assert.equal(sanitizeAlcohol(field("12 FL OZ"), field("12 FL OZ")).value, null);
+  // identical to the extracted net contents
+  assert.equal(sanitizeAlcohol(field("750 mL"), field("750 mL")).value, null);
+  // implausible parsed strength (> 100)
+  assert.equal(sanitizeAlcohol(field("200", { abv: 200 }), net).value, null);
+});
+
+test("sanitizeAlcohol: a real strength is kept; null stays null", () => {
+  const net = field("750 mL");
+  assert.equal(sanitizeAlcohol(field("40% Alc./Vol.", { abv: 40 }), net).value, "40% Alc./Vol.");
+  assert.equal(sanitizeAlcohol(field("90 Proof", { abv: 45 }), net).value, "90 Proof");
+  assert.equal(sanitizeAlcohol(field("151 Proof", { abv: 75.5 }), net).value, "151 Proof"); // overproof, still valid
+  assert.equal(sanitizeAlcohol({ value: null, confidence: 0 }, net).value, null);
+});
+
+test("verify path: a label with no ABV but net contents present reports alcohol 'not found'", () => {
+  // After sanitize, an application claiming an ABV sees the field as absent -> clean fail.
+  const fields = { alcoholContent: sanitizeAlcohol(field("750 mL", { abv: 750 }), field("750 mL")) };
+  const r = one(fields, { alcoholContent: "21%" });
+  assert.equal(r.status, "fail");
+  assert.match(r.reason, /not found on label/i);
 });
 
 test("net contents matches by VOLUME across units (forgetting/changing the unit)", () => {

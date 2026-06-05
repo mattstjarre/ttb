@@ -68,8 +68,10 @@ Rules:
 - CRITICAL — do not invent or infer. Only report what is VISIBLY PRINTED on the label. If a field
   is not printed, return null. Never guess, calculate, or fill in a plausible value.
 - For alcoholContent: only report abv/proof if they are actually printed. Do NOT derive ABV from
-  proof, or proof from ABV, or estimate either from the class/type. If no alcohol content is printed,
-  set value, abv, and proof all to null — do not make one up.
+  proof, or proof from ABV, or estimate either from the class/type. alcoholContent is the alcohol
+  STRENGTH only (e.g. "40% Alc./Vol.", "90 Proof") — it is NEVER the net contents or container size.
+  Do not put a volume such as "750 mL", "75 cL", or "12 FL OZ" in alcoholContent. If no alcohol
+  strength is printed, set value, abv, and proof all to null — do not make one up.
 - Transcribe governmentWarning.text exactly as printed, preserving wording. Set headingAllCaps
   to false if the heading is title-case or lowercase (e.g. "Government Warning:"). If only part of the
   statutory warning is present, transcribe exactly what is there (do not complete it).
