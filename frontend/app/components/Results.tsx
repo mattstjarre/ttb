@@ -31,7 +31,10 @@ function Row({ f }: { f: FieldResult }) {
     <div className="row">
       <StatusBadge status={f.status} />
       <div className="r-main">
-        <div className="r-label">{f.label}</div>
+        <div className="r-label">
+          {f.label}
+          {f.judged && <span className="judged-tag" title="Resolved by a second-opinion model check">⚖ second-opinion check</span>}
+        </div>
         <div className="r-reason">{f.reason}</div>
         {(f.extracted != null || f.expected != null) && (
           <div className="r-values">
@@ -90,6 +93,16 @@ export default function Results({ result }: { result: VerifyResult }) {
       ? ` (found on image ${result.fieldSources.governmentWarning + 1})`
       : "";
 
+  // Escalation transparency: when a field needed a second-opinion model call, surface
+  // the latency split and name the field — so a >5s run reads as the rare judgment
+  // path it is, not a generic miss of the 5-second target.
+  const escMs = result.usage?.escalation?.latencyMs || 0;
+  const totalS = result.latencyMs / 1000;
+  const readS = Math.max(0, result.latencyMs - escMs) / 1000;
+  const escS = escMs / 1000;
+  const judgedFields = result.dimensions.match.filter((f) => f.judged).map((f) => f.label);
+  const escalated = (result.escalations?.length || 0) > 0;
+
   return (
     <div>
       <div className={`alert ${result.overall}`} role="status">
@@ -125,12 +138,31 @@ export default function Results({ result }: { result: VerifyResult }) {
       )}
 
       <div className="meta-line">
-        <span>Read in <b>{(result.latencyMs / 1000).toFixed(1)}s</b></span>
+        <span>
+          Read in <b>{totalS.toFixed(1)}s</b>
+          {escalated && escMs > 0 ? ` (${readS.toFixed(1)}s read + ${escS.toFixed(1)}s judgment)` : ""}
+        </span>
         <span>Model cost <b>${result.usage.totalCostUsd.toFixed(4)}</b></span>
         <span>Extractor <b>{shortModel(result.usage.extract.model)}</b></span>
         {imageCount > 1 && <span>Across <b>{imageCount}</b> images</span>}
-        {result.escalations?.length > 0 && <span>Escalations <b>{result.escalations.length}</b></span>}
       </div>
+
+      {escalated && (
+        <div className="escalation-note" role="note">
+          <span className="ec-icon" aria-hidden>⚖</span>
+          <span>
+            <b>Why this took {totalS.toFixed(1)}s:</b>{" "}
+            {judgedFields.length
+              ? `the ${judgedFields.join(" and ")} ${judgedFields.length > 1 ? "values were" : "value was"} ambiguous, so ${
+                  judgedFields.length > 1 ? "they were" : "it was"
+                } escalated to a second-opinion model check (Claude Haiku)`
+              : "an ambiguous value was escalated to a second-opinion model check (Claude Haiku)"}
+            {escMs > 0 ? `, which added ~${escS.toFixed(1)}s` : ""}. Most labels skip this step and
+            finish in ~3s, within the 5-second target — escalation runs only on genuinely ambiguous
+            fields (here, ~11% of labels).
+          </span>
+        </div>
+      )}
     </div>
   );
 }

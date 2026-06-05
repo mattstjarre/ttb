@@ -27,7 +27,7 @@ export interface VerifyResult {
   escalations: Array<{ field: string; equivalent: boolean; reason: string }>;
   usage: {
     extract: { model: string; inputTokens: number; outputTokens: number; costUsd: number };
-    escalation: { tokens: { inputTokens: number; outputTokens: number }; costUsd: number };
+    escalation: { tokens: { inputTokens: number; outputTokens: number }; costUsd: number; latencyMs?: number };
     totalCostUsd: number;
   };
   latencyMs: number;

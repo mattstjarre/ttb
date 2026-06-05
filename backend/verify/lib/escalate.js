@@ -39,7 +39,7 @@ Value claimed in the application: "${applicationValue}"${guidance}
 Do these refer to the same thing (or is the application's value a valid designation for the same product)? Respond with ONLY JSON:
 { "equivalent": boolean, "reason": "<one short sentence>" }`;
 
-  const { text, usage, costUsd } = await converse({
+  const { text, usage, costUsd, latencyMs } = await converse({
     modelId: ESCALATION_MODEL,
     system: SYSTEM,
     content: [{ text: prompt }],
@@ -53,6 +53,7 @@ Do these refer to the same thing (or is the application's value a valid designat
     model: ESCALATION_MODEL,
     usage,
     costUsd,
+    latencyMs,
   };
 }
 

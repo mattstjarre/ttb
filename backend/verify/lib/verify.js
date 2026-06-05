@@ -182,6 +182,9 @@ async function verifyApplication(images, application = null, opts = {}) {
     (s, e) => ({ inputTokens: s.inputTokens + (e.usage?.inputTokens || 0), outputTokens: s.outputTokens + (e.usage?.outputTokens || 0) }),
     { inputTokens: 0, outputTokens: 0 }
   );
+  // Wall-clock the escalation calls added — so the UI can explain a >5s run as the
+  // rare second-opinion path rather than generic slowness.
+  const escalationMs = escalations.reduce((s, e) => s + (e.latencyMs || 0), 0);
   const model = ok[0].model;
 
   return {
@@ -196,7 +199,7 @@ async function verifyApplication(images, application = null, opts = {}) {
     escalations,
     usage: {
       extract: { model, ...extractTokens, costUsd: extractCost },
-      escalation: { tokens: escalationTokens, costUsd: escalationCost },
+      escalation: { tokens: escalationTokens, costUsd: escalationCost, latencyMs: escalationMs },
       totalCostUsd: extractCost + escalationCost,
     },
     latencyMs: Date.now() - started,
