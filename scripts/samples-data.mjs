@@ -242,10 +242,10 @@ export const REAL = [
       classType: "Tequila Blanco",
       alcoholContent: "40% Alc./Vol. (80 Proof)",
       netContents: "750 mL",
-      producerName: "Destiladora San Nicolas",
+      producerName: "Campari America",
       countryOfOrigin: "Mexico",
     },
-    note: "Real photo — decorative artwork; the brand is on the front, so it's correctly flagged.",
+    note: "Real photo — decorative artwork; the brand is on the front, so it's correctly flagged. Imported: the responsible party is the U.S. importer (Campari America), while the label names the Mexican producer.",
   },
 ];
 
