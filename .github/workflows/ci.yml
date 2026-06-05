@@ -1,10 +1,15 @@
-name: CI
+name: CI / CD
+
+# Continuous integration on every push/PR; continuous DEPLOYMENT only from `main`,
+# only through this workflow (never a manual `npm run deploy` from a laptop), and only
+# after the test + build gates pass.
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch: {} # allow a manual deploy from the Actions tab (main only — see the deploy job)
 
 jobs:
   test:
@@ -45,3 +50,64 @@ jobs:
       - name: Frontend build (static export)
         run: npm run build
         working-directory: frontend
+
+  deploy:
+    name: Deploy to production
+    needs: [test, typecheck-and-build] # never deploy a red build
+    # Deploy ONLY from main, ONLY on a push or a manual dispatch, and ONLY once the
+    # repo owner has opted in (vars.DEPLOY_ENABLED == 'true') after wiring AWS access.
+    # Until then this job is skipped, so merging the pipeline can't break the badge.
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && github.ref == 'refs/heads/main'
+      && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false # let an in-flight CloudFormation update finish
+    permissions:
+      id-token: write # OIDC: assume the deploy role with no long-lived keys
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Assume an IAM role via GitHub OIDC — no AWS access keys stored in the repo.
+      # Required secret: AWS_DEPLOY_ROLE_ARN (a role whose trust policy allows this
+      # repo's main branch, with permissions to deploy the CDK stack).
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Install infra deps
+        run: npm ci
+        working-directory: infra
+      - name: Install frontend deps
+        run: npm ci
+        working-directory: frontend
+
+      # Platform deploy when the domain vars are set (ttb.stjarre.com + shared auth);
+      # otherwise a standalone deploy (default CloudFront URL, AUTH_MODE=open). The
+      # account-specific certificate ARN is a secret so the account id never lands in
+      # the workflow file or the logs.
+      - name: Deploy infrastructure (CDK)
+        working-directory: infra
+        run: |
+          ctx=""
+          if [ -n "${{ vars.DOMAIN_NAME }}" ]; then
+            ctx="-c domainName=${{ vars.DOMAIN_NAME }} \
+                 -c subdomain=${{ vars.SUBDOMAIN || 'ttb' }} \
+                 -c certificateArn=${{ secrets.CERTIFICATE_ARN }} \
+                 -c mainTableName=${{ vars.MAIN_TABLE }} \
+                 -c sessionsTableName=${{ vars.SESSIONS_TABLE }}"
+          fi
+          npx cdk deploy --require-approval never --outputs-file cdk-outputs.json $ctx
+
+      # Builds the SPA against the just-deployed API (reads infra/cdk-outputs.json),
+      # syncs to S3, and invalidates CloudFront.
+      - name: Deploy frontend
+        run: node scripts/deploy-frontend.mjs

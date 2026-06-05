@@ -113,28 +113,29 @@ cd frontend && NEXT_PUBLIC_API_URL=<api-url> npm run dev
 
 ## Deploy
 
-The CDK stack is parameterized by context. With no context it deploys standalone (default
-CloudFront URL, no login). With a domain + shared table it deploys to a subdomain with the
-platform auth pattern.
+**Deployment is automated and `main`-only.** The `deploy` job in
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs CDK + frontend deploys on every
+push to `main` (and on manual dispatch), but **only after the test and build gates pass**.
+There are no manual production deploys — the live site always reflects `main`.
 
-```bash
-# Standalone (fresh account): default CloudFront URL, AUTH_MODE=open
-npm run deploy:infra
-npm run deploy:frontend
+One-time setup (repo Settings → Secrets and variables → Actions):
 
-# Platform deploy (this project): ttb.stjarre.com on the *.stjarre.com cert,
-# gated by the shared stjarre auth (magic-link/Google + guest token caps).
-# Omit -c mainTableName/-c sessionsTableName to stay in open mode for evaluation.
-cd infra && npx cdk deploy --require-approval never --outputs-file cdk-outputs.json \
-  -c domainName=stjarre.com -c subdomain=ttb \
-  -c certificateArn=arn:aws:acm:us-east-1:<account>:certificate/<id> \
-  -c mainTableName=dashboard-main -c sessionsTableName=dashboard-sessions
-cd .. && npm run deploy:frontend
-npm run seed:tool   # register the "Label Verification" tool (one-time)
-```
+| Kind | Name | Value |
+|---|---|---|
+| Variable | `DEPLOY_ENABLED` | `true` (the deploy job is skipped until this is set) |
+| Variable | `DOMAIN_NAME` / `SUBDOMAIN` | `stjarre.com` / `ttb` (omit `DOMAIN_NAME` for a standalone deploy) |
+| Variable | `MAIN_TABLE` / `SESSIONS_TABLE` | `dashboard-main` / `dashboard-sessions` |
+| Variable | `AWS_REGION` | `us-east-1` |
+| Secret | `AWS_DEPLOY_ROLE_ARN` | IAM role assumed via GitHub OIDC (no static keys); trust policy scoped to this repo's `main`, permissions to deploy the stack |
+| Secret | `CERTIFICATE_ARN` | the ACM certificate ARN (a secret so the account id never lands in the workflow file or logs) |
 
-`deploy:frontend` reads `infra/cdk-outputs.json`, builds the SPA against the deployed API,
-syncs to S3, and invalidates CloudFront.
+The CDK stack is parameterized by context: with the domain vars set it deploys the platform
+configuration (`ttb.stjarre.com`, shared auth); with them omitted it deploys standalone
+(default CloudFront URL, `AUTH_MODE=open`).
+
+The same npm scripts the job runs (`cdk deploy …`, `node scripts/deploy-frontend.mjs`,
+`npm run seed:tool` for the one-time tool registration) remain available for local/standalone
+use, but production deploys go through the workflow.
 
 **Live demo:** https://ttb.stjarre.com/guest/ttb-de7d6b17 (capped guest session — no sign-in)
 
