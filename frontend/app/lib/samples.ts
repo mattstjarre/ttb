@@ -121,6 +121,48 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
     "real": false
   },
   {
+    "id": "glen-aber",
+    "name": "Glen Aber — Single Malt Scotch (imported)",
+    "beverageType": "distilled_spirits",
+    "application": {
+      "beverageType": "distilled_spirits",
+      "imported": true,
+      "brandName": "Glen Aber",
+      "classType": "Single Malt Scotch Whisky",
+      "alcoholContent": "43% Alc./Vol. (86 Proof)",
+      "netContents": "750 mL",
+      "producerName": "Highland Selections",
+      "producerAddress": "Boston, MA",
+      "countryOfOrigin": "Scotland"
+    },
+    "images": [
+      "/samples/glen-aber-0.png"
+    ],
+    "note": "Imported spirit — responsible party is the U.S. importer (Highland Selections, Boston MA); the label also names the Scottish producer and the country of origin.",
+    "real": false
+  },
+  {
+    "id": "chateau-laurent",
+    "name": "Château Laurent — Bordeaux (imported)",
+    "beverageType": "wine",
+    "application": {
+      "beverageType": "wine",
+      "imported": true,
+      "brandName": "Château Laurent",
+      "classType": "Bordeaux",
+      "alcoholContent": "13% Alc./Vol.",
+      "netContents": "750 mL",
+      "producerName": "Vine & Cask Selections",
+      "producerAddress": "Napa, CA",
+      "countryOfOrigin": "France"
+    },
+    "images": [
+      "/samples/chateau-laurent-0.png"
+    ],
+    "note": "Imported wine with a French appellation (Bordeaux); the responsible party is the U.S. importer (Vine & Cask Selections).",
+    "real": false
+  },
+  {
     "id": "aviana",
     "name": "Aviana — Cabernet (real photo)",
     "beverageType": "wine",
