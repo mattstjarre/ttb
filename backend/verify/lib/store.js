@@ -5,7 +5,7 @@
 // docs/production-considerations.md. The sync path does not need to store.
 
 const { DynamoDBClient } = require("@aws-sdk/client-dynamodb");
-const { DynamoDBDocumentClient, PutCommand, GetCommand, QueryCommand, UpdateCommand } = require("@aws-sdk/lib-dynamodb");
+const { DynamoDBDocumentClient, PutCommand, GetCommand, QueryCommand } = require("@aws-sdk/lib-dynamodb");
 
 const REGION = process.env.AWS_REGION || "us-east-1";
 const TABLE = process.env.RESULTS_TABLE;
@@ -34,19 +34,20 @@ async function getBatch(batchId) {
     KeyConditionExpression: "PK = :pk AND begins_with(SK, :item)",
     ExpressionAttributeValues: { ":pk": `BATCH#${batchId}`, ":item": "ITEM#" },
   }));
-  return { ...meta.Item, results: (items.Items || []).map((i) => i.result).filter(Boolean) };
+  const rows = items.Items || [];
+  // `done` is DERIVED from the number of stored item rows, not a running
+  // counter. SQS delivers at-least-once, so a redelivered message must not
+  // double-count: each item row is keyed by ITEM#<key> and overwrites in place,
+  // making the count idempotent under retries.
+  return { ...meta.Item, done: rows.length, results: rows.map((i) => i.result).filter(Boolean) };
 }
 
 async function putBatchItemResult(batchId, key, result) {
+  // Idempotent: re-processing the same key overwrites the same row. No counter
+  // increment — getBatch derives `done` from the item-row count (see above).
   await doc.send(new PutCommand({
     TableName: TABLE,
     Item: { PK: `BATCH#${batchId}`, SK: `ITEM#${key}`, key, result, ttl: ttl() },
-  }));
-  await doc.send(new UpdateCommand({
-    TableName: TABLE,
-    Key: { PK: `BATCH#${batchId}`, SK: "META" },
-    UpdateExpression: "ADD done :one",
-    ExpressionAttributeValues: { ":one": 1 },
   }));
 }
 

@@ -89,17 +89,16 @@ export class TtbStack extends cdk.Stack {
       deadLetterQueue: { queue: batchDlq, maxReceiveCount: 3 },
     });
 
-    // ---- Bedrock model scope: Nova Lite (extract) + Nova Micro (judge) + Haiku (escalate) ----
+    // ---- Bedrock model scope: Nova Lite (extract) + Haiku (escalate) ----
+    // Scoped to exactly the two models the code invokes — nothing wildcarded.
     const region = this.region;
     const bedrockModelArns = [
       // Cross-region inference profiles (what we actually invoke)
       `arn:aws:bedrock:${region}:${this.account}:inference-profile/us.amazon.nova-lite-v1:0`,
-      `arn:aws:bedrock:${region}:${this.account}:inference-profile/us.amazon.nova-micro-v1:0`,
       `arn:aws:bedrock:${region}:${this.account}:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0`,
       // Underlying foundation models in each region a us.* profile may route to
       ...["us-east-1", "us-east-2", "us-west-2"].flatMap((r) => [
         `arn:aws:bedrock:${r}::foundation-model/amazon.nova-lite-v1:0`,
-        `arn:aws:bedrock:${r}::foundation-model/amazon.nova-micro-v1:0`,
         `arn:aws:bedrock:${r}::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0`,
       ]),
     ];
@@ -115,7 +114,6 @@ export class TtbStack extends cdk.Stack {
       UPLOADS_BUCKET: uploadsBucket.bucketName,
       BATCH_QUEUE_URL: batchQueue.queueUrl,
       EXTRACT_MODEL: "us.amazon.nova-lite-v1:0",
-      JUDGE_MODEL: "us.amazon.nova-micro-v1:0",
       ESCALATION_MODEL: "us.anthropic.claude-haiku-4-5-20251001-v1:0",
       AUTH_MODE: authMode,
       ALLOWED_ORIGINS: allowedOrigins.join(","),
@@ -148,23 +146,34 @@ export class TtbStack extends cdk.Stack {
     });
     batchWorker.addEventSource(new SqsEventSource(batchQueue, { batchSize: 1 }));
 
-    // ---- Permissions ----
-    for (const fn of [apiLambda, batchWorker]) {
-      fn.addToRolePolicy(bedrockPolicy);
-      resultsTable.grantReadWriteData(fn);
-      uploadsBucket.grantReadWrite(fn);
-      batchQueue.grantSendMessages(fn);
-    }
-    // Shared platform tables (auth sessions + guest token caps) — only when provided.
+    // ---- Permissions (least-privilege: each role gets only what its code uses) ----
+    // Bedrock (extract + escalate) — both paths run the same model calls.
+    apiLambda.addToRolePolicy(bedrockPolicy);
+    batchWorker.addToRolePolicy(bedrockPolicy);
+
+    // Results table: the API creates batches and reads progress (read+write);
+    // the worker only writes per-label item rows (write-only).
+    resultsTable.grantReadWriteData(apiLambda);
+    resultsTable.grantWriteData(batchWorker);
+
+    // Uploads bucket: the API only PRESIGNS PUTs (needs PutObject to sign); the
+    // worker only reads the uploaded image back (GetObject). Neither needs both.
+    uploadsBucket.grantPut(apiLambda);
+    uploadsBucket.grantRead(batchWorker);
+
+    // Batch queue: the API enqueues; the worker's event source grants consume
+    // permissions automatically — so only the API needs SendMessages.
+    batchQueue.grantSendMessages(apiLambda);
+
+    // Shared platform tables (auth sessions + guest token caps) — used ONLY by the
+    // sync API. The batch worker performs no auth, so it is granted nothing here.
     if (mainTableName) {
       const mainTable = dynamodb.Table.fromTableName(this, "MainTable", mainTableName);
       mainTable.grantReadWriteData(apiLambda);
-      mainTable.grantReadWriteData(batchWorker);
     }
     if (sessionsTableName) {
       const sessionsTable = dynamodb.Table.fromTableName(this, "SessionsTable", sessionsTableName);
       sessionsTable.grantReadWriteData(apiLambda);
-      sessionsTable.grantReadWriteData(batchWorker);
     }
 
     // ---- API Gateway ----
@@ -176,10 +185,16 @@ export class TtbStack extends cdk.Stack {
         allowHeaders: ["Content-Type", "Authorization"],
       },
       binaryMediaTypes: ["application/pdf", "image/*"],
-      deployOptions: { stageName: "prod" },
+      deployOptions: {
+        stageName: "prod",
+        // Cost/abuse ceiling on a public, Bedrock-backed endpoint. Generous for a
+        // bench of agents, but caps a runaway or hostile caller from running up
+        // unbounded model spend (the guest token cap is the per-user guard; this
+        // is the account-wide one). Tune up if real throughput demands it.
+        throttlingRateLimit: 20,
+        throttlingBurstLimit: 40,
+      },
     });
-    // Force a fresh deployment each synth so method changes always take effect.
-    api.latestDeployment?.addToLogicalId(new Date().toISOString());
 
     const integ = new apigateway.LambdaIntegration(apiLambda);
     api.root.addResource("config").addMethod("GET", integ); // client bootstrap (authMode, etc.)

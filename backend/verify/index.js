@@ -15,6 +15,7 @@ const { getAuthContext, loadGuestCode, capExhausted, recordGuestUsage, redeemGue
 const { writeEvent } = require("./shared/audit");
 const { createBatch, getBatch } = require("./lib/store");
 const { corsHeaders } = require("./lib/cors");
+const { logger } = require("./shared/log");
 
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "").split(",").filter(Boolean);
 const AUTH_MODE = process.env.AUTH_MODE || "open";
@@ -29,10 +30,12 @@ exports.handler = async (event) => {
   const origin = event.headers?.origin || event.headers?.Origin || "";
   const method = event.httpMethod;
   const resource = event.resource || event.path || "";
+  const log = logger(event.requestContext?.requestId || crypto.randomUUID());
 
   if (method === "OPTIONS") return respond(204, {}, origin);
 
   try {
+    log.info("request", { method, resource });
     if (resource === "/config" && method === "GET") {
       return respond(200, { service: "ttb-label-verification", authMode: AUTH_MODE, status: "ok" }, origin);
     }
@@ -60,19 +63,19 @@ exports.handler = async (event) => {
     const auth = await getAuthContext(event);
     if (!auth.authorized) return respond(auth.status || 401, { error: "Unauthorized" }, origin);
 
-    if (resource === "/verify" && method === "POST") return handleVerify(event, origin, auth);
+    if (resource === "/verify" && method === "POST") return handleVerify(event, origin, auth, log);
     if (resource === "/batch" && method === "POST") return handleCreateBatch(event, origin, auth);
     if (resource === "/batch/{id}/enqueue" && method === "POST") return handleEnqueue(event, origin);
     if (resource === "/batch/{id}" && method === "GET") return handleGetBatch(event, origin);
 
     return respond(404, { error: "Not found", resource, method }, origin);
   } catch (err) {
-    console.error("handler error:", err);
+    log.error("handler_error", { resource, method, message: err.message, stack: err.stack });
     return respond(500, { error: "Internal error", detail: err.message }, origin);
   }
 };
 
-async function handleVerify(event, origin, auth) {
+async function handleVerify(event, origin, auth, log) {
   const body = JSON.parse(event.body || "{}");
   const { imageBase64, mimeType = "image/png", images, application = null, escalate = true } = body;
 
@@ -134,6 +137,20 @@ async function handleVerify(event, origin, auth) {
       tokensOut: t.outputTokens,
     }).catch(() => {});
   }
+
+  log?.info("verify_complete", {
+    overall: result.overall,
+    beverageType: result.beverageType,
+    imageCount: result.imageCount,
+    fieldsChecked: result.fields.length,
+    flagged: result.fields.filter((f) => f.status !== "pass").length,
+    escalations: result.escalations?.length || 0,
+    latencyMs: result.latencyMs,
+    tokensIn: t.inputTokens,
+    tokensOut: t.outputTokens,
+    costUsd: result.usage?.totalCostUsd,
+    isGuest: !!guestCode,
+  });
   return respond(200, result, origin);
 }
 
