@@ -39,7 +39,7 @@ function labelSvg(o) {
   const weight = o.warning && o.warning.bold ? "bold" : "normal";
   const rot = o.rotate || 0;
   const warningEls = o.warning
-    ? `<text x="100" y="790" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#111">${esc(o.warning.heading)}</text>
+    ? `<text x="100" y="790" font-family="Arial, sans-serif" font-size="22" font-weight="${weight}" fill="#111">${esc(o.warning.heading)}</text>
        <text x="100" y="828" font-family="Arial, sans-serif" font-size="19" fill="#111" font-weight="${weight}">${wrapTspans(o.warning.body, 100, 64)}</text>`
     : "";
   const glare = o.glare
@@ -257,6 +257,18 @@ const FIXTURES = [
     { ...BASE_GT, warningHeadingAllCaps: false },
     BASE_APP,
     "fail"
+  ),
+  fixture(
+    // The negative direction of the bold flag: warning is present, correctly worded,
+    // and all-caps, but NOT bold. Exercises appearsBold:false deterministically — the
+    // real-photo set only has compliant (bold) warnings, so without this the bold
+    // check is only ever scored true→true. Bold is a soft requirement, so -> warn.
+    "non-bold-warning",
+    "Warning correct & all-caps but NOT bold -> warn (isolates appearsBold:false)",
+    { ...BASE, warning: { heading: "GOVERNMENT WARNING:", body: WARNING_BODY, bold: false } },
+    { ...BASE_GT, warningAppearsBold: false },
+    BASE_APP,
+    "warn"
   ),
   fixture(
     "net-contents-mismatch",
