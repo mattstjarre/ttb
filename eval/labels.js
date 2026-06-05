@@ -294,6 +294,23 @@ const FIXTURES = [
     { ...BASE_APP, classType: "London Dry Gin" },
     "fail"
   ),
+  // --- Class/type designation vs geographic appellation (the Talma case) ---
+  fixture(
+    "wine-generic-class",
+    "Label shows varietal + Spanish appellation; application claims generic 'Red Wine' -> valid (more-generic) class designation, pass",
+    { ...WINE_BASE, brand: "TALMA", classType: "Garnacha, Vino de la Tierra de Castilla" },
+    { brandName: "TALMA", classType: "Garnacha", abv: 13.5, netContents: "750 mL", warningPresent: true, warningHeadingAllCaps: true },
+    { beverageType: "wine", brandName: "Talma", classType: "Red Wine", alcoholContent: "13.5%", netContents: "750 mL", producerName: "Napa Cellars" },
+    "pass"
+  ),
+  fixture(
+    "wine-color-mismatch",
+    "Application claims 'Red Wine' but the label is a white varietal (Chardonnay) -> genuine category contradiction, fail (judge must NOT over-accept)",
+    { ...WINE_BASE, classType: "Chardonnay" },
+    { brandName: "VALLEY CREST", classType: "Chardonnay", abv: 13.5, netContents: "750 mL", warningPresent: true, warningHeadingAllCaps: true },
+    { beverageType: "wine", brandName: "Valley Crest", classType: "Red Wine", alcoholContent: "13.5%", netContents: "750 mL", producerName: "Napa Cellars" },
+    "fail"
+  ),
 ];
 
 module.exports = { FIXTURES, labelSvg, WARNING_BODY };

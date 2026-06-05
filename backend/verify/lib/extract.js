@@ -44,9 +44,13 @@ Rules:
 - brandName is the product's DISTINCT BRAND NAME only — not the class/type designation, the beverage
   type, the country, or the producer/importer/distillery name. If no distinct brand name is visibly
   printed on this image, return null for brandName (do not substitute the class/type or maker).
-- For classType, capture the COMPLETE class/type designation as printed. For wine that means the
-  varietal/type AND any appellation together (e.g. "Cabernet Sauvignon, Vin de France"); for spirits
-  the full class (e.g. "Kentucky Straight Bourbon Whiskey", "Tequila Blanco").
+- For classType, capture the class/type designation — what the product IS. For wine that is the
+  grape varietal (e.g. "Cabernet Sauvignon", "Garnacha") or a generic class ("Red Wine", "White
+  Wine", "Rosé Wine"); for spirits the full class (e.g. "Kentucky Straight Bourbon Whiskey",
+  "Tequila Blanco"). Do NOT use a geographic appellation or region of origin (e.g. "Vino de la
+  Tierra de Castilla", "Napa Valley", "Rioja", "Vin de France") as the class/type — an appellation
+  states WHERE the wine is from, which is a separate label element, not what class it is. If the
+  label shows both a class/varietal and an appellation, return the class/varietal, not the appellation.
 - producerName is the party that MADE the product — the bottler/distiller/producer
   ("Produced by …", "Distilled & Bottled by …", "Bottled by …"). On an imported product
   this is frequently the FOREIGN producer (e.g. "Produced by Kaiyo Trg Ltd, Osaka, Japan").
