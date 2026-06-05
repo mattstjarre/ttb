@@ -82,6 +82,36 @@ test("ambiguous fields (producer/country) mismatch -> warn (review), not fail", 
   assert.equal(r2.status, "warn");
 });
 
+test("imported address matches the IMPORTER address, not the producer address (Espolòn bug)", () => {
+  // The reported bug: a claimed importer address was compared against the label's
+  // foreign producer address and mislabeled "Address of bottler/producer".
+  const fields = {
+    importerName: field("Campari America"),
+    importerAddress: field("New York, N.Y."), // importer line (note the punctuation)
+    producerAddress: field("Los Altos de Jalisco"), // foreign producer — must NOT be used
+  };
+  const r = one(fields, { imported: true, producerAddress: "New York, NY" });
+  assert.equal(r.status, "pass"); // not "warn" against Jalisco
+  assert.equal(r.label, "Importer address"); // not "Address of bottler/producer"
+  assert.equal(r.extracted, "New York, N.Y."); // shows the importer address, not the producer's
+});
+
+test("imported address falls back to the importer NAME line when no separate address is read", () => {
+  const fields = { importerName: field("Imported by Campari America, New York, NY") };
+  assert.equal(one(fields, { imported: true, producerAddress: "New York, NY" }).status, "pass");
+});
+
+test("imported address mismatch is a soft review, not a hard fail", () => {
+  const fields = { importerAddress: field("Miami, FL") };
+  assert.equal(one(fields, { imported: true, producerAddress: "New York, NY" }).status, "warn");
+});
+
+test("domestic address compares against the PRODUCER address (unchanged behavior)", () => {
+  const r = one({ producerAddress: field("Louisville, KY") }, { producerAddress: "Louisville, KY" });
+  assert.equal(r.status, "pass");
+  assert.equal(r.label, "Address of bottler/producer");
+});
+
 test("imported product: matches the IMPORTER line, not the foreign producer (the Kaiyō fix)", () => {
   // Label carries both: producer "Kaiyo Trg Ltd" (Japan) AND importer "Park Street Imports".
   const r = one(

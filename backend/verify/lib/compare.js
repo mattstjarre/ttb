@@ -106,6 +106,8 @@ function compareMatch(fields, application) {
       results.push(judgeCountry(extracted, expected, confidence));
     } else if (key === "producerName") {
       results.push(judgeProducer(fields, expected, application.imported === true));
+    } else if (key === "producerAddress") {
+      results.push(judgeAddress(fields, expected, application.imported === true));
     } else {
       results.push(judgeField(key, extracted, expected, confidence));
     }
@@ -196,6 +198,42 @@ function judgeProducer(fields, expected, imported) {
     r.reason = `Matches the U.S. importer on the label. (Label also names producer "${producer.value}".)`;
   }
   return r;
+}
+
+// Address is import-aware, mirroring judgeProducer. The claimed address means the
+// PRODUCER's address on a domestic product but the U.S. IMPORTER's address on an
+// imported one — different places on the label. We compare against the matching
+// extracted address and label the result accordingly. Soft field: a mismatch is a
+// review flag, not a rejection.
+function judgeAddress(fields, expected, imported) {
+  if (!imported) {
+    const a = extractedValue(fields, "producerAddress");
+    return judgeField("producerAddress", a.value, expected, a.confidence);
+  }
+  const impAddr = extractedValue(fields, "importerAddress");
+  const impName = extractedValue(fields, "importerName");
+  // Prefer a dedicated importer address; the importer NAME line usually embeds the
+  // city/State too, so fall back to it before giving up.
+  const source = impAddr.value != null ? impAddr : impName;
+  const base = { field: "producerAddress", label: "Importer address", dimension: "match", extracted: source.value ?? null, expected, confidence: source.confidence };
+  if (source.value == null) {
+    return { ...base, status: "warn", reason: `No importer address was read from the label — confirm "${expected}" appears.` };
+  }
+  if (addressMatches(source.value, expected)) {
+    return { ...base, status: "pass", reason: "Importer address matches" };
+  }
+  return { ...base, status: "warn", reason: `Differs from claimed "${expected}" — please verify` };
+}
+
+// City/State-tolerant address comparison: case- and punctuation-insensitive (so
+// "New York, N.Y." == "New York, NY"), with containment counting (a fuller
+// "Imported by …, New York, NY" line contains the claimed "New York, NY").
+function addressMatches(a, b) {
+  const clean = (s) => normalizeText(s).replace(/\./g, "").replace(/\s+/g, " ").trim();
+  const na = clean(a);
+  const nb = clean(b);
+  if (!na || !nb) return false;
+  return na === nb || na.includes(nb) || nb.includes(na);
 }
 
 function judgeField(key, extracted, expected, confidence) {

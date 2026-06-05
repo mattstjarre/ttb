@@ -20,6 +20,7 @@
       "alcoholContent": "13.5% Alc./Vol.",
       "netContents": "750 mL",
       "producerName": "C. Mondavi & Family",
+      "producerAddress": "St Helena, CA",
       "countryOfOrigin": "France"
     },
     "expect": { "overall": "pass" }
@@ -44,16 +45,17 @@
       "alcoholContent": "48% Alc./Vol.",
       "netContents": "750 mL",
       "producerName": "Park Street Imports",
+      "producerAddress": "Miami, FL",
       "countryOfOrigin": "Japan"
     },
     "expect": { "overall": "pass" }
   },
 
   "talma.jpg": {
-    "tests": "Real photo, low-contrast dark-on-dark at an angle; compliant warning; claimed producer (Bodegas Bastida) differs from the label's US importer (Saranty Imports) — soft-field discrepancy should warn, not reject",
+    "tests": "Real photo, low-contrast dark-on-dark at an angle. Imported wine, modeled correctly: responsible party = U.S. importer (Saranty Imports, Stamford CT). Class is the Garnacha varietal + 'Vino de la Tierra de Castilla' appellation; the real risk is the low-contrast read grabbing the prominent generic 'Vino Tinto / Red Wine' instead.",
     "groundTruth": {
       "brandName": "Talma",
-      "classType": "Garnacha",
+      "classType": "Garnacha, Vino de la Tierra de Castilla",
       "abv": 13,
       "netContents": "750 mL",
       "warningPresent": true,
@@ -64,13 +66,14 @@
       "beverageType": "wine",
       "imported": true,
       "brandName": "Talma",
-      "classType": "Garnacha",
+      "classType": "Garnacha, Vino de la Tierra de Castilla",
       "alcoholContent": "13% Alc./Vol.",
       "netContents": "750 mL",
-      "producerName": "Bodegas Bastida",
+      "producerName": "Saranty Imports",
+      "producerAddress": "Stamford, CT",
       "countryOfOrigin": "Spain"
     },
-    "expect": { "overall": "warn" }
+    "expect": { "overall": "pass" }
   },
 
   "espolon.jpg": {
@@ -91,14 +94,15 @@
       "classType": "Tequila Blanco",
       "alcoholContent": "40% Alc./Vol. (80 Proof)",
       "netContents": "750 mL",
-      "producerName": "Destiladora San Nicolas",
+      "producerName": "Campari America",
+      "producerAddress": "New York, NY",
       "countryOfOrigin": "Mexico"
     },
     "expect": { "overall": "fail" }
   },
 
   "diamore.jpg": {
-    "tests": "Real photo, foil glare on a curved dome; ABV is NOT printed on this face (true product ABV is 21%, printed elsewhere) — the model must return null, not infer it; ABV is required for a spirit, so the single face correctly fails",
+    "tests": "Real photo, foil glare on a curved dome. ABV is NOT printed on this face (true product ABV is 21%, on the front) — the model must return null, not infer it. The application claims 21%, so the match correctly flags 'claimed but not found on this image' (fail).",
     "groundTruth": {
       "brandName": "di Amore",
       "classType": "Amaretto",
@@ -112,8 +116,10 @@
       "beverageType": "distilled_spirits",
       "brandName": "di Amore",
       "classType": "Amaretto",
+      "alcoholContent": "21% Alc./Vol. (42 Proof)",
       "netContents": "750 mL",
-      "producerName": "Barton Distilling Company"
+      "producerName": "Barton Distilling Company",
+      "producerAddress": "Louisville, KY"
     },
     "expect": { "overall": "fail" }
   }

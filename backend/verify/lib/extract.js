@@ -24,6 +24,7 @@ const INSTRUCTIONS = `Extract the following from the label image and respond wit
   "producerName":     { "value": string|null, "confidence": 0.0-1.0 },
   "importerName":     { "value": string|null, "confidence": 0.0-1.0 },
   "producerAddress":  { "value": string|null, "confidence": 0.0-1.0 },
+  "importerAddress":  { "value": string|null, "confidence": 0.0-1.0 },
   "countryOfOrigin":  { "value": string|null, "confidence": 0.0-1.0 },
   "beverageTypeGuess": "distilled_spirits"|"wine"|"beer"|"unknown",
   "governmentWarning": {
@@ -53,6 +54,11 @@ Rules:
   label names one ("Imported by …", "Sole US Importer …", "Imported & Bottled by …"). Keep it
   distinct from producerName — never put the same line in both. Return null when the label has
   no importer statement (a domestic product usually won't have one).
+- producerAddress is the PRODUCER's address (city/State or city/country on the producer line).
+  importerAddress is the U.S. IMPORTER's address — the city and State on the "Imported by …"
+  line (e.g. "New York, NY"), captured separately from producerAddress. On an imported product
+  the two are different places (a foreign producer address and a U.S. importer address); never
+  reuse one for the other. Return null for importerAddress when no importer line is present.
 - For countryOfOrigin, the stated country of origin (e.g. "Product of France"); if there is no explicit
   statement but the producer/importer address names a foreign country, use that country.
 - CRITICAL — do not invent or infer. Only report what is VISIBLY PRINTED on the label. If a field

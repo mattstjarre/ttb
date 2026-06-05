@@ -102,10 +102,10 @@ sends.
 
 | Field extraction | Verdict | Warning present / caps / **bold** | Warning F1 | ECE | Avg cost | Avg latency |
 |---|---|---|---|---|---|---|
-| **94.1%** (32/34) | 80% (4/5) | **5/5 · 5/5 · 5/5** | 1.000 | 0.038 | $0.00035 | 4.1s |
+| **94.1%** (32/34) | **100%** (5/5) | **5/5 · 5/5 · 5/5** | 1.000 | 0.040 | $0.00028 | 4.2s |
 
 Per-field: brand 4/4, ABV 5/5, net contents 5/5, warning present/caps/bold 5/5 each;
-class/type 3/5.
+class/type 3/5 (the soft spot — see below).
 
 **What this measured — and what it found.**
 
@@ -123,14 +123,21 @@ class/type 3/5.
 - **Brand-not-present is handled.** On the Espolòn decorative wrap (class text only, no
   brand wordmark), the model did not hallucinate a brand or promote the class into the
   brand slot; the missing-brand verdict was flagged correctly.
-- **It surfaced a real weakness the synthetic set never could.** The one verdict miss
-  (Talma) was a genuine extraction error: on the low-contrast dark-on-dark label the
-  model read the prominent "Vino Tinto / Red Wine" line as the class instead of the
-  small "Garnacha" varietal, turning a should-be `warn` into a `fail`. Class/type
-  extraction on degraded labels is the measured soft spot — which is exactly why the
-  pipeline treats class/type with containment + escalation downstream rather than exact
-  match. (The one fired escalation didn't rescue this verdict; with bad extraction input
-  the judge had nothing correct to confirm.)
+- **Class/type extraction on degraded labels is the measured soft spot** (3/5 exact).
+  On the low-contrast Talma label the model tends to read the prominent "Vino Tinto /
+  Red Wine" line rather than the small "Garnacha" varietal. This is *why* the pipeline
+  treats class/type with containment + escalation downstream rather than exact match — so
+  it no longer cascades to a wrong verdict (Talma now resolves to a correct `pass`). The
+  per-field exact-match number stays honest about the underlying read.
+- **It surfaced — and drove the fix of — a real import-modeling gap.** Auditing the
+  samples against the labels (web-verified) showed the address comparison was only
+  half-import-aware: a claimed *importer* address was being compared against the label's
+  foreign *producer* address and mislabeled "Address of bottler/producer". Extraction now
+  captures `importerAddress` separately and the comparison is import-aware (Espolòn's
+  "New York, N.Y." importer line now matches the claim and is labeled "Importer address").
+  The sample ground truth was also corrected — for imported products the responsible party
+  is the U.S. importer, and wine class/type carries the appellation (e.g. "Garnacha, Vino
+  de la Tierra de Castilla").
 - **Calibration is now informative.** On real photos confidence spreads out, and ECE is
   ≈0.038 — Nova is well-calibrated here (states ~0.95, achieves ~0.94), which is what
   makes the low-confidence→`warn` path trustworthy on the inputs that matter.

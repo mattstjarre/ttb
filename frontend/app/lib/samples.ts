@@ -128,16 +128,17 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
       "beverageType": "wine",
       "imported": true,
       "brandName": "Aviana",
-      "classType": "Cabernet Sauvignon",
+      "classType": "Cabernet Sauvignon, Vin de France",
       "alcoholContent": "13.5% Alc./Vol.",
       "netContents": "750 mL",
       "producerName": "C. Mondavi & Family",
+      "producerAddress": "St Helena, CA",
       "countryOfOrigin": "France"
     },
     "images": [
       "/samples/real/aviana.jpg"
     ],
-    "note": "Real photo (rotated) — imported French wine back label.",
+    "note": "Real photo (rotated) — imported French wine back label. Responsible party is the U.S. importer, C. Mondavi & Family.",
     "real": true
   },
   {
@@ -152,6 +153,7 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
       "alcoholContent": "48% Alc./Vol.",
       "netContents": "750 mL",
       "producerName": "Park Street Imports",
+      "producerAddress": "Miami, FL",
       "countryOfOrigin": "Japan"
     },
     "images": [
@@ -168,13 +170,15 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
       "beverageType": "distilled_spirits",
       "brandName": "di Amore",
       "classType": "Amaretto",
+      "alcoholContent": "21% Alc./Vol. (42 Proof)",
       "netContents": "750 mL",
-      "producerName": "Barton Distilling Company"
+      "producerName": "Barton Distilling Company",
+      "producerAddress": "Louisville, KY"
     },
     "images": [
       "/samples/real/diamore.jpg"
     ],
-    "note": "Real photo — application intentionally omits ABV, so it's held at the completeness gate until the agent supplies it.",
+    "note": "Real photo — foil glare on a curved dome. Domestic liqueur; the back face shown omits the alcohol content, so the claimed 21% can't be confirmed on this image (it's printed on the front).",
     "real": true
   },
   {
@@ -185,16 +189,17 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
       "beverageType": "wine",
       "imported": true,
       "brandName": "Talma",
-      "classType": "Garnacha",
+      "classType": "Garnacha, Vino de la Tierra de Castilla",
       "alcoholContent": "13% Alc./Vol.",
       "netContents": "750 mL",
-      "producerName": "Bodegas Bastida",
+      "producerName": "Saranty Imports",
+      "producerAddress": "Stamford, CT",
       "countryOfOrigin": "Spain"
     },
     "images": [
       "/samples/real/talma.jpg"
     ],
-    "note": "Real photo — low-contrast Spanish wine label at an angle.",
+    "note": "Real photo — low-contrast dark-on-dark Spanish wine label at an angle. Imported: the responsible party is the U.S. importer (Saranty Imports); the label also names the producer, Bodegas Bastida.",
     "real": true
   },
   {
@@ -209,6 +214,7 @@ export const SAMPLE_APPLICATIONS: SampleApplication[] = [
       "alcoholContent": "40% Alc./Vol. (80 Proof)",
       "netContents": "750 mL",
       "producerName": "Campari America",
+      "producerAddress": "New York, NY",
       "countryOfOrigin": "Mexico"
     },
     "images": [
