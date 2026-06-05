@@ -43,6 +43,18 @@ The reviewer pulls up an application — label artwork plus the claimed values �
 recommended decision (*approve / agent review / return for correction*) with a per-field
 breakdown of label-vs-application match and TTB requirements, in ~3 seconds.
 
+## Documentation
+
+| Doc | Read it for |
+|---|---|
+| [`docs/requirements.md`](docs/requirements.md) | The functional spec, derived line-by-line from the brief's stakeholder interviews. |
+| [`docs/approach.md`](docs/approach.md) | How it works and **why** — model/cost choices, the extract→compare→escalate pipeline, assumptions, trade-offs, and the security/accessibility hardening. |
+| [`docs/evaluation.md`](docs/evaluation.md) | How accuracy is measured (five axes) and the current numbers. |
+| [`docs/production-considerations.md`](docs/production-considerations.md) | What a real production deployment would add (PII, retention, FedRAMP, scale) — deliberately not built here. |
+
+The rest of this README is the quick start: what it does (above), architecture, and how to
+run, test, and deploy it.
+
 ## Why these choices (short version)
 
 - **~5s response is a hard requirement** (a prior vendor pilot was abandoned at 30–40s), so
@@ -54,9 +66,7 @@ breakdown of label-vs-application match and TTB requirements, in ~3 seconds.
   "Stone's Throw") are settled in deterministic, auditable code; the model is only asked to
   judge genuinely ambiguous cases.
 
-Full reasoning, trade-offs, and limitations live in [`docs/approach.md`](docs/approach.md).
-The production posture (PII, retention, FedRAMP, network constraints) — intentionally *not*
-built for this prototype — is in [`docs/production-considerations.md`](docs/production-considerations.md).
+The full reasoning, trade-offs, and limitations are in [`docs/approach.md`](docs/approach.md).
 
 ## Architecture
 
@@ -76,7 +86,7 @@ ttb/
 ├── backend/    verification Lambda (extract → compare → escalate) + batch worker
 ├── infra/      parameterized AWS CDK stack
 ├── eval/       accuracy harness + synthetic/real test labels
-└── docs/       approach + production considerations
+└── docs/       requirements · approach · evaluation · production considerations
 ```
 
 ## Setup
