@@ -55,6 +55,26 @@ function parseAbv(str) {
   return null;
 }
 
+// Guard against the model reading the net contents (a volume) as the alcohol
+// content when no ABV is printed. Returns a cleaned alcohol field, nulled out when
+// the value is clearly a container size, is the same as the extracted net contents,
+// or parses to an implausible ABV. That way the result says "not on the label"
+// instead of reporting a bogus percentage. A real strength (e.g. "151 Proof" -> 75.5%)
+// is left alone because it carries a strength marker and stays in range.
+function sanitizeAlcohol(alc, netContents) {
+  if (!alc || alc.value == null) return alc || { value: null, confidence: 0 };
+  const lc = String(alc.value).toLowerCase();
+  const hasStrengthMarker = /%|\bproof\b|\balc\b|alcohol|abv/.test(lc);
+  const hasVolumeUnit = /\d\s*(ml|cl|l|litre|liter|fl\.?\s*oz|fluid\s*ounce|oz)\b/.test(lc);
+  const sameAsNet = netContents?.value != null && normalizedEqual(alc.value, netContents.value);
+  const parsed = typeof alc.abv === "number" ? alc.abv : parseAbv(alc.value);
+  const implausible = parsed != null && (parsed <= 0 || parsed > 100);
+  if ((hasVolumeUnit && !hasStrengthMarker) || sameAsNet || implausible) {
+    return { value: null, abv: null, proof: null, confidence: 0 };
+  }
+  return alc;
+}
+
 // Parse a net-contents string to milliliters so "0.75 L", "750 mL", "75 cL" and
 // "12 FL OZ" all compare numerically. A bare number is assumed to be mL (the
 // common case, e.g. "750").
@@ -360,4 +380,4 @@ function reg(field, status, reason, extracted, label) {
   return { field, label: label || FIELD_LABELS[field] || field, dimension: "regulatory", status, reason, extracted };
 }
 
-module.exports = { compareMatch, compareRegulatory, applyConfidence, judgeField, parseAbv, parseVolumeMl, canonicalCountry, ESCALATE_FLOOR, LOW_CONFIDENCE };
+module.exports = { compareMatch, compareRegulatory, applyConfidence, judgeField, parseAbv, parseVolumeMl, sanitizeAlcohol, canonicalCountry, ESCALATE_FLOOR, LOW_CONFIDENCE };

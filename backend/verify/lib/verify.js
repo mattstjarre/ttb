@@ -6,7 +6,7 @@
 // Shared by the sync API handler and the batch worker.
 
 const { extract } = require("./extract");
-const { compareMatch, compareRegulatory, applyConfidence } = require("./compare");
+const { compareMatch, compareRegulatory, applyConfidence, sanitizeAlcohol } = require("./compare");
 const { judgeEquivalence } = require("./escalate");
 const { normalizeText } = require("./normalize");
 const { isClassTypeOnly } = require("./rules");
@@ -138,6 +138,10 @@ async function verifyApplication(images, application = null, opts = {}) {
   }
 
   const { merged: fields, sources } = mergeFields(ok.map((e) => e.fields));
+
+  // Drop a "volume mistaken for ABV" read before any comparison sees it, so a label
+  // with no printed alcohol content reports "not on the label" rather than a bogus %.
+  fields.alcoholContent = sanitizeAlcohol(fields.alcoholContent, fields.netContents);
 
   const readCount = CORE_FIELDS.filter((k) => fields?.[k]?.value).length;
   if (fields?.imageQuality?.legible === false && readCount === 0) {
