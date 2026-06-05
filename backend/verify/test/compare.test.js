@@ -160,6 +160,30 @@ test("regulatory does NOT re-report a field the application claims (no contradic
   assert.ok(reg.some((r) => r.field === "governmentWarning"));
 });
 
+test("regulatory: net contents is checked against authorized standards of fill", () => {
+  const { CANONICAL_WARNING } = require("../lib/rules");
+  const labelWith = (net) => ({
+    brandName: field("Old Tom"),
+    classType: field("Bourbon"),
+    alcoholContent: field("45% Alc./Vol.", { abv: 45 }),
+    netContents: field(net),
+    producerName: field("Old Tom Distillery"),
+    governmentWarning: { present: true, text: CANONICAL_WARNING, headingAllCaps: true, appearsBold: true },
+  });
+  const sof = (fields, bev) => compareRegulatory(fields, bev).find((r) => r.field === "standardOfFill");
+
+  // 750 mL is an authorized spirits fill -> pass.
+  assert.equal(sof(labelWith("750 mL"), "distilled_spirits").status, "pass");
+  // 720 mL is NOT an authorized size -> warn (not a hard fail).
+  assert.equal(sof(labelWith("720 mL"), "distilled_spirits").status, "warn");
+  // Form-style "0.75 L" still parses to an authorized 750 mL -> pass.
+  assert.equal(sof(labelWith("0.75 L"), "distilled_spirits").status, "pass");
+  // 187 mL is an authorized WINE fill -> pass (different list than spirits).
+  assert.equal(sof(labelWith("187 mL"), "wine").status, "pass");
+  // Malt beverages are exempt -> no standard-of-fill row at all.
+  assert.equal(sof(labelWith("12 FL OZ"), "beer"), undefined);
+});
+
 test("regulatory: complete compliant spirits label passes", () => {
   const { CANONICAL_WARNING } = require("../lib/rules");
   const fields = {

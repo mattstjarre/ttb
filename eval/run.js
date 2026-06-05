@@ -16,6 +16,7 @@ const path = require("path");
 const sharp = require("sharp");
 const { verify } = require("../backend/verify/lib/verify");
 const { normalizedEqual } = require("../backend/verify/lib/normalize");
+const { parseVolumeMl } = require("../backend/verify/lib/compare");
 const { FIXTURES } = require("./labels");
 const {
   perFieldAccuracy,
@@ -57,10 +58,23 @@ function scoreExtraction(fields, gt) {
     const exAbv = fields?.alcoholContent?.abv;
     add("abv", gt.abv === null ? exAbv == null : Number(exAbv) === gt.abv, fields?.alcoholContent?.confidence);
   }
-  if (gt.netContents != null) add("netContents", normalizedEqual(fields?.netContents?.value, gt.netContents), fields?.netContents?.confidence);
+  if (gt.netContents != null) {
+    // Compare by VOLUME, the way the pipeline does (judgeNetContents) — "750mL",
+    // "750 mL" and "0.75 L" are the same reading. A strict string match here would
+    // score correct extractions as misses on trivial spacing/format differences.
+    const exMl = parseVolumeMl(fields?.netContents?.value);
+    const gtMl = parseVolumeMl(gt.netContents);
+    const ok = exMl != null && gtMl != null ? Math.abs(exMl - gtMl) <= Math.max(1, gtMl * 0.02) : normalizedEqual(fields?.netContents?.value, gt.netContents);
+    add("netContents", ok, fields?.netContents?.confidence);
+  }
   if (gt.warningPresent != null) add("warningPresent", Boolean(fields?.governmentWarning?.present) === gt.warningPresent, wConf);
   if (gt.warningHeadingAllCaps != null)
     add("headingAllCaps", Boolean(fields?.governmentWarning?.headingAllCaps) === gt.warningHeadingAllCaps, wConf);
+  // The bold judgment is the least-verifiable, highest-stakes flag (a small VLM's
+  // weakest spot, and the keystone of the warning-format rule). Synthetic SVG can't
+  // stress it; real photos can — so it is scored only when ground truth asserts it.
+  if (gt.warningAppearsBold != null)
+    add("appearsBold", Boolean(fields?.governmentWarning?.appearsBold) === gt.warningAppearsBold, wConf);
   return { correct: checks.filter((c) => c.ok).length, total: checks.length, checks };
 }
 
@@ -243,9 +257,18 @@ async function runDir(dir, modelId) {
   // Scored real-photo run — reuse the synthetic-set machinery by faking pngs.
   const labeled = files.filter((f) => labels[f]);
   console.log(`\n${C.b}Real images (scored)${C.reset} — ${labeled.length}/${files.length} hand-labeled in ${dir}\n`);
+  // Normalize each real photo to PNG, downscaled to a 1024px max edge — the exact
+  // transform the production client applies (frontend/app/lib/image.ts) before
+  // upload, so the eval reads what the deployed app actually sends to the model.
   const pngs = {};
+  for (const f of labeled) {
+    pngs[f] = await sharp(fs.readFileSync(path.join(dir, f)))
+      .rotate() // honor EXIF orientation, like a browser would
+      .resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true })
+      .png()
+      .toBuffer();
+  }
   const fixtures = labeled.map((f) => {
-    pngs[f] = fs.readFileSync(path.join(dir, f));
     const e = labels[f];
     return { name: f, tests: e.tests || "real photo", groundTruth: e.groundTruth || {}, application: e.application || null, expect: e.expect || { overall: null }, ...(e.escalate ? { escalate: e.escalate } : {}) };
   });

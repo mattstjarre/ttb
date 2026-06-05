@@ -33,6 +33,14 @@ aws-exports.js
 eval/output/
 eval/samples/cola/
 
+# Real-photo eval: label artwork is a sample submission stored in S3, not the
+# repo. Only the text ground truth (labels.json) is committed; fetch the images
+# with `node eval/fetch-real-photos.mjs`.
+eval/samples/real-photos/*.jpg
+eval/samples/real-photos/*.jpeg
+eval/samples/real-photos/*.png
+eval/samples/real-photos/*.webp
+
 # Assignment brief — contains internal interview notes; do not publish
 *.docx
 

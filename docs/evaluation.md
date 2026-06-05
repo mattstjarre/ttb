@@ -10,8 +10,9 @@ The harness (`npm run eval`) scores a labeled fixture set on five axes, not just
 overall pass/fail rate:
 
 1. **Per-field extraction accuracy** — brand, class/type, ABV, net contents, warning
-   presence, and warning heading-case are each scored against ground truth, so a
-   regression in one field is visible instead of being averaged away.
+   presence, warning heading-case, and (on real photos) warning **bold emphasis** are
+   each scored against ground truth, so a regression in one field is visible instead of
+   being averaged away.
 2. **Verdict confusion matrix** — a 3×3 `pass / warn / fail` matrix with per-class
    precision, recall, and F1 (plus macro-F1). This distinguishes the costly error
    (a non-compliant label waved through, i.e. a missed `fail`) from the cheap one
@@ -77,20 +78,67 @@ earns its keep.
 
 ## Real photographs
 
-Synthetic fixtures are clean by construction. The harness also scores **real photos**
-when hand-labeled ground truth is supplied:
+Synthetic fixtures validate the pipeline *logic* but say little about the question that
+actually matters here: can the extractor read glare, angle, low contrast, and decorative
+artwork? So the same five-axis scoring runs on a curated set of **real label photos**.
 
 ```bash
-# Qualitative (verdict + flags only — the honest default for unlabeled photos):
-npm run eval -- --dir ./eval/samples/cola
-
-# Scored: drop a labels.json next to the images and the same five-axis scoring runs.
-#   labels.json: { "front.jpg": { groundTruth: {...}, application: {...}|null,
-#                                  expect: { overall: "pass"|"warn"|"fail" } }, ... }
+node eval/fetch-real-photos.mjs                 # pull the images (S3-hosted; not in the repo)
+node eval/run.js --dir ./eval/samples/real-photos
 ```
 
-The committed numbers above are synthetic; a curated, hand-labeled real-photo set is the
-clear next investment, and the scoring path for it already exists.
+**Ground-truth method.** The photos are real product labels (rotated, glare on curved
+glass, low-contrast dark-on-dark, decorative wrap). For each, the objective fields —
+ABV, net contents, class/type, importer/producer, country — were **independently verified
+against authoritative web sources**, not just read off the pixels, so the ground truth is
+not merely a second model's transcription (which would launder shared errors into a
+falsely-high score). The label artwork is a sample submission stored in S3, so only the
+text ground truth (`eval/samples/real-photos/labels.json`) is committed; the images are
+fetched on demand. Each image is downscaled to a 1024px max edge before scoring — the
+exact transform the production client applies — so the eval reads what the deployed app
+sends.
+
+**Results** (5 real photos, Nova Lite):
+
+| Field extraction | Verdict | Warning present / caps / **bold** | Warning F1 | ECE | Avg cost | Avg latency |
+|---|---|---|---|---|---|---|
+| **94.1%** (32/34) | 80% (4/5) | **5/5 · 5/5 · 5/5** | 1.000 | 0.038 | $0.00035 | 4.1s |
+
+Per-field: brand 4/4, ABV 5/5, net contents 5/5, warning present/caps/bold 5/5 each;
+class/type 3/5.
+
+**What this measured — and what it found.**
+
+- **The regulatory keystone holds under degradation.** On glare, curved glass, and
+  low-contrast photos, the extractor flagged the Government Warning present, all-caps,
+  *and bold* correctly every time — the `headingAllCaps`/`appearsBold` flags a small VLM
+  is theoretically weakest on. *Caveat:* all five warnings are compliant, so this is a
+  true-positive rate, not a false-negative rate; we do not yet have a **real** photo of a
+  genuine title-case violation (that case remains synthetic). Bold is also still a model
+  self-report — we now *measure* its reliability but do not *independently verify* it
+  pixel-by-pixel; an independent verifier is noted as future work, not built.
+- **The ABV-hallucination guard holds on a real photo.** On the di Amore back label,
+  whose true 21% ABV is printed on a *different* face, the model correctly returned
+  `null` rather than inferring the known value.
+- **Brand-not-present is handled.** On the Espolòn decorative wrap (class text only, no
+  brand wordmark), the model did not hallucinate a brand or promote the class into the
+  brand slot; the missing-brand verdict was flagged correctly.
+- **It surfaced a real weakness the synthetic set never could.** The one verdict miss
+  (Talma) was a genuine extraction error: on the low-contrast dark-on-dark label the
+  model read the prominent "Vino Tinto / Red Wine" line as the class instead of the
+  small "Garnacha" varietal, turning a should-be `warn` into a `fail`. Class/type
+  extraction on degraded labels is the measured soft spot — which is exactly why the
+  pipeline treats class/type with containment + escalation downstream rather than exact
+  match. (The one fired escalation didn't rescue this verdict; with bad extraction input
+  the judge had nothing correct to confirm.)
+- **Calibration is now informative.** On real photos confidence spreads out, and ECE is
+  ≈0.038 — Nova is well-calibrated here (states ~0.95, achieves ~0.94), which is what
+  makes the low-confidence→`warn` path trustworthy on the inputs that matter.
+
+**Limitation — sample size.** n = 5 is a foundation, not a verdict. Scaling to 15–20
+web-verified real photos (including a real title-case-violation warning to make the
+caps/bold test two-sided) is the next increment; the harness, ground-truth format, and
+fetch path now support it directly.
 
 ## Reproduce
 

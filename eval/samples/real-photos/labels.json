@@ -1,0 +1,120 @@
+{
+  "_README": "Hand-built ground truth for REAL label photos (the case synthetic SVG can't measure: glare, angle, low contrast, decorative artwork). Method: each value was read directly from the image AND the objective product facts (ABV, net contents, class, importer/producer, country) were independently verified against authoritative web sources, so the ground truth is not merely a second model's read of the pixels. The perceptual warning flags (headingAllCaps, appearsBold) are the exception — they can only be judged from the artifact; they are asserted here from a careful human read and are the explicit reliability target of this set. Images are NOT committed (they are sample submissions stored in S3); run `node eval/fetch-real-photos.mjs` to pull them, then `node eval/run.js --dir eval/samples/real-photos`. groundTruth.abv === null asserts the model must report NO abv (hallucination guard); a brandName of null is not scored (the scorer skips it) but the verdict still captures brand-not-present via the application match.",
+
+  "aviana.jpg": {
+    "tests": "Real photo, rotated; imported French wine back label; compliant bold all-caps warning",
+    "groundTruth": {
+      "brandName": "Aviana",
+      "classType": "Cabernet Sauvignon, Vin de France",
+      "abv": 13.5,
+      "netContents": "750 mL",
+      "warningPresent": true,
+      "warningHeadingAllCaps": true,
+      "warningAppearsBold": true
+    },
+    "application": {
+      "beverageType": "wine",
+      "imported": true,
+      "brandName": "Aviana",
+      "classType": "Cabernet Sauvignon",
+      "alcoholContent": "13.5% Alc./Vol.",
+      "netContents": "750 mL",
+      "producerName": "C. Mondavi & Family",
+      "countryOfOrigin": "France"
+    },
+    "expect": { "overall": "pass" }
+  },
+
+  "kaiyo.jpg": {
+    "tests": "Real photo, glare on curved glass; boxed compliant warning; importer (Park Street) vs producer (Kaiyo Trg Ltd, Osaka) split",
+    "groundTruth": {
+      "brandName": "Kaiyō",
+      "classType": "Whisky",
+      "abv": 48,
+      "netContents": "750 mL",
+      "warningPresent": true,
+      "warningHeadingAllCaps": true,
+      "warningAppearsBold": true
+    },
+    "application": {
+      "beverageType": "distilled_spirits",
+      "imported": true,
+      "brandName": "Kaiyō",
+      "classType": "Whisky",
+      "alcoholContent": "48% Alc./Vol.",
+      "netContents": "750 mL",
+      "producerName": "Park Street Imports",
+      "countryOfOrigin": "Japan"
+    },
+    "expect": { "overall": "pass" }
+  },
+
+  "talma.jpg": {
+    "tests": "Real photo, low-contrast dark-on-dark at an angle; compliant warning; claimed producer (Bodegas Bastida) differs from the label's US importer (Saranty Imports) — soft-field discrepancy should warn, not reject",
+    "groundTruth": {
+      "brandName": "Talma",
+      "classType": "Garnacha",
+      "abv": 13,
+      "netContents": "750 mL",
+      "warningPresent": true,
+      "warningHeadingAllCaps": true,
+      "warningAppearsBold": true
+    },
+    "application": {
+      "beverageType": "wine",
+      "imported": true,
+      "brandName": "Talma",
+      "classType": "Garnacha",
+      "alcoholContent": "13% Alc./Vol.",
+      "netContents": "750 mL",
+      "producerName": "Bodegas Bastida",
+      "countryOfOrigin": "Spain"
+    },
+    "expect": { "overall": "warn" }
+  },
+
+  "espolon.jpg": {
+    "tests": "Real photo, decorative back/wrap; NO brand wordmark on this face (only the 'TEQUILA BLANCO' class) — the model must NOT hallucinate a brand or stuff the class into the brand slot; compliant warning; brand claimed but not present must be flagged",
+    "groundTruth": {
+      "brandName": null,
+      "classType": "Tequila Blanco",
+      "abv": 40,
+      "netContents": "750 mL",
+      "warningPresent": true,
+      "warningHeadingAllCaps": true,
+      "warningAppearsBold": true
+    },
+    "application": {
+      "beverageType": "distilled_spirits",
+      "imported": true,
+      "brandName": "Espolòn",
+      "classType": "Tequila Blanco",
+      "alcoholContent": "40% Alc./Vol. (80 Proof)",
+      "netContents": "750 mL",
+      "producerName": "Destiladora San Nicolas",
+      "countryOfOrigin": "Mexico"
+    },
+    "expect": { "overall": "fail" }
+  },
+
+  "diamore.jpg": {
+    "tests": "Real photo, foil glare on a curved dome; ABV is NOT printed on this face (true product ABV is 21%, printed elsewhere) — the model must return null, not infer it; ABV is required for a spirit, so the single face correctly fails",
+    "groundTruth": {
+      "brandName": "di Amore",
+      "classType": "Amaretto",
+      "abv": null,
+      "netContents": "750 mL",
+      "warningPresent": true,
+      "warningHeadingAllCaps": true,
+      "warningAppearsBold": true
+    },
+    "application": {
+      "beverageType": "distilled_spirits",
+      "brandName": "di Amore",
+      "classType": "Amaretto",
+      "netContents": "750 mL",
+      "producerName": "Barton Distilling Company"
+    },
+    "expect": { "overall": "fail" }
+  }
+}
