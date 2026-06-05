@@ -44,14 +44,16 @@ eval/samples/real-photos/*.webp
 # Assignment brief — contains internal interview notes; do not publish
 *.docx
 
-# Sample label images are stored in S3, not committed. Synthetic ones regenerate
-# from scripts/samples-data.mjs via `npm run gen:samples`; real photos are
-# third-party. The generators + the manifest (frontend/app/lib/samples.ts) are
-# the source of truth.
-frontend/public/samples/**/*.png
-frontend/public/samples/**/*.jpg
-frontend/public/samples/**/*.jpeg
-frontend/public/samples/**/*.webp
+# Synthetic sample label PNGs (top-level samples/) ARE committed: they're small,
+# deterministic artifacts of `npm run gen:samples`, and the Actions deploy never
+# uploads images (it builds from the checkout) — so committing them is what makes
+# the bundled demo samples actually resolve on the deployed site and in local dev.
+# REAL-world label photos (samples/real/) are third-party sample submissions kept
+# in S3, not the repo; only their text ground truth is committed.
+frontend/public/samples/real/*.png
+frontend/public/samples/real/*.jpg
+frontend/public/samples/real/*.jpeg
+frontend/public/samples/real/*.webp
 
 # Editor / OS
 .DS_Store
