@@ -60,6 +60,8 @@ function labelSvg(o) {
     ${o.alc ? `<text x="400" y="470" text-anchor="middle" font-family="Georgia, serif" font-size="33" fill="#1a1a1a">${esc(o.alc)}</text>` : ""}
     <text x="400" y="540" text-anchor="middle" font-family="Georgia, serif" font-size="27" fill="#2b2b2b">${esc(o.net)}</text>
     <text x="400" y="650" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#444">${esc(o.producer)}</text>
+    ${o.importer ? `<text x="400" y="685" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#444">${esc(o.importer)}</text>` : ""}
+    ${o.country ? `<text x="400" y="722" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" fill="#444">${esc(o.country)}</text>` : ""}
     ${warningEls}
   </g>
   ${glare}
@@ -114,6 +116,41 @@ const BEER_BASE = {
   net: "12 FL OZ",
   producer: "Brewed and bottled by River Bend Brewing Co., Portland, Oregon",
   warning: GOOD_WARNING,
+};
+
+// Imported product: the label carries BOTH a foreign producer line AND a U.S.
+// importer line, plus a country statement. The application's "responsible party"
+// is the U.S. importer (and its address), per how a COLA application is modeled.
+// Exercises judgeProducer / judgeAddress / judgeCountry — the imported paths that
+// the domestic fixtures above never touch.
+const IMPORT_BASE = {
+  brand: "GLEN ABER",
+  classType: "Single Malt Scotch Whisky",
+  alc: "43% Alc./Vol. (86 Proof)",
+  net: "750 mL",
+  producer: "Distilled & bottled by Glen Aber Distillery, Speyside, Scotland",
+  importer: "Imported by Highland Selections, Boston, MA",
+  country: "Product of Scotland",
+  warning: GOOD_WARNING,
+};
+const IMPORT_GT = {
+  brandName: "GLEN ABER",
+  classType: "Single Malt Scotch Whisky",
+  abv: 43,
+  netContents: "750 mL",
+  warningPresent: true,
+  warningHeadingAllCaps: true,
+};
+const IMPORT_APP = {
+  beverageType: "distilled_spirits",
+  imported: true,
+  brandName: "Glen Aber",
+  classType: "Single Malt Scotch Whisky",
+  alcoholContent: "43%",
+  netContents: "750 mL",
+  producerName: "Highland Selections", // the U.S. importer = responsible party
+  producerAddress: "Boston, MA", // importer address
+  countryOfOrigin: "Scotland",
 };
 
 const FIXTURES = [
@@ -310,6 +347,39 @@ const FIXTURES = [
     { brandName: "VALLEY CREST", classType: "Chardonnay", abv: 13.5, netContents: "750 mL", warningPresent: true, warningHeadingAllCaps: true },
     { beverageType: "wine", brandName: "Valley Crest", classType: "Red Wine", alcoholContent: "13.5%", netContents: "750 mL", producerName: "Napa Cellars" },
     "fail"
+  ),
+  // --- Imported products: importer/producer split, importer address, country ---
+  fixture(
+    "import-compliant",
+    "Imported spirit: responsible party = U.S. importer (matches the label's importer line, not the foreign producer); importer address + country also match -> pass",
+    IMPORT_BASE,
+    IMPORT_GT,
+    IMPORT_APP,
+    "pass"
+  ),
+  fixture(
+    "import-importer-mismatch",
+    "Imported: claimed importer differs from the label's importer line -> soft review (warn), not a hard fail",
+    IMPORT_BASE,
+    IMPORT_GT,
+    { ...IMPORT_APP, producerName: "Wrong Importer LLC" },
+    "warn"
+  ),
+  fixture(
+    "import-address-mismatch",
+    "Imported: claimed importer address differs from the label's importer address (Boston, MA) -> review (the Espolòn-class bug must NOT compare against the foreign producer's address)",
+    IMPORT_BASE,
+    IMPORT_GT,
+    { ...IMPORT_APP, producerAddress: "New York, NY" },
+    "warn"
+  ),
+  fixture(
+    "import-country-mismatch",
+    "Imported: label says Product of Scotland but application claims Ireland -> country review (warn)",
+    IMPORT_BASE,
+    IMPORT_GT,
+    { ...IMPORT_APP, countryOfOrigin: "Ireland" },
+    "warn"
   ),
 ];
 
